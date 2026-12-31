@@ -80,7 +80,7 @@ documentation on every entity, enumeration, page and module, three unused docume
 because every order of the day was read into memory, twice. Now the database counts them, once: 60 ms. Every other page answers
 in under 0.7 s in the browser. The first page of a new guest takes about 250 ms extra, in which Mendix creates the anonymous user.
 
-**Coverage**: the tests reach 208 of 210 microflows; the other two run at startup or on a schedule.
+**Coverage**: the tests reach 209 of 210 microflows; the other one runs only at startup or on a schedule.
 
 **Marketplace modules** came with the project template: six of the seven are behind their newest version. No known vulnerabilities in
 Java libraries. Not updated, because Atlas decides how the pages look; update it together with the pixel test.
