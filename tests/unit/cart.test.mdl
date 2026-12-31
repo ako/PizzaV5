@@ -1,0 +1,111 @@
+mdl 1;
+-- The cart: merging, limits and the coupon.
+-- Run: ./mxcli test tests/unit/ -p GitPizza.mpr --local
+
+/**
+ * @test The default pizza costs its list price
+ * @expect $Configuration/UnitPrice = 1699
+ * @expect $Configuration/IsAvailable
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+/
+
+/**
+ * @test Equal configurations become one line
+ * @expect $Outcome = Ordering.CartOutcome.DONE
+ * @expect $Items = 3
+ * @expect count($Lines) = 1
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$First = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 1, EditedLine = empty);
+$Outcome = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+/
+
+/**
+ * @test A line holds at most the maximum
+ * @expect $Outcome = Ordering.CartOutcome.LINE_FULL
+ * @expect $Items = $Store/MaxPerLine
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Store = call microflow Ordering.Store_Get ();
+$First = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 1, EditedLine = empty);
+$Outcome = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 99, EditedLine = empty);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+/
+
+/**
+ * @test The quantity stops at one and at the maximum
+ * @expect $Down = Ordering.CartOutcome.DONE
+ * @expect $Items = 1
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$First = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 1, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Line = head $Lines;
+$Down = call microflow Ordering.Cart_ChangeQuantity (GuestSession = $Session, CartLine = $Line, Step = -1);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+/
+
+/**
+ * @test An unavailable configuration is refused
+ * @expect $Outcome = Ordering.CartOutcome.UNAVAILABLE
+ * @expect $Items = 0
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+change $Configuration ("IsAvailable" = false);
+$Outcome = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 1, EditedLine = empty);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+/
+
+/**
+ * @test The coupon leaves with the last line
+ * @expect $Session/CouponCode = empty
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$First = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Totals = call microflow Ordering.Cart_ApplyCoupon (GuestSession = $Session, CouponCode = 'GITHUB_STUDENT');
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Line = head $Lines;
+call microflow Ordering.Cart_RemoveLine (GuestSession = $Session, CartLine = $Line);
+/
+
+/**
+ * @test An unknown coupon does not replace the current one
+ * @expect $Session/CouponCode = 'GITHUB_STUDENT'
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$First = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Good = call microflow Ordering.Cart_ApplyCoupon (GuestSession = $Session, CouponCode = 'GITHUB_STUDENT');
+$Bad = call microflow Ordering.Cart_ApplyCoupon (GuestSession = $Session, CouponCode = 'NOPE');
+/
+

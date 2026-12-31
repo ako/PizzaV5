@@ -104,6 +104,9 @@ async function forward(order, target) {
         update "ordering$pizzaorder" set nextstepat = now() at time zone 'utc' where ordernumber = ${number(order)} and status <> '${target}' and nextstepat > now() at time zone 'utc'`);
     // a full kitchen: the simulated orders ahead, and those that earlier tests left behind, make room
     if (status(order) === 'QUEUED') db(`update "ordering$pizzaorder" set nextstepat = now() at time zone 'utc' where status in ('QUEUED', 'BAKING') and nextstepat > now() at time zone 'utc' and (source = 'SIMULATOR' or placedat < now() at time zone 'utc' - interval '100 seconds')`);
+    // no free courier: the trips of simulated customers, and of earlier tests, end early
+    if (status(order) === 'READY_FOR_DISPATCH') db(`update "simulation$courier" set nextstepat = now() at time zone 'utc' where nextstepat > now() at time zone 'utc' and "simulation$courier_pizzaorder" in
+        (select id from "ordering$pizzaorder" where ordernumber <> ${number(order)} and (source = 'SIMULATOR' or placedat < now() at time zone 'utc' - interval '100 seconds'))`);
     await new Promise(r => setTimeout(r, 400));
   }
   throw new Error(`${order} is ${status(order)}, not ${target}`);

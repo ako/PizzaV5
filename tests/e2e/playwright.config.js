@@ -17,6 +17,8 @@ module.exports = defineConfig({
     // these change the stock, the traffic or all demo data for a moment, so no other test may run at the same time
     { name: 'alone', testMatch: ALONE, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'journeys', testMatch: ['us-*.spec.js', 'journey-*.spec.js'], testIgnore: ALONE, use: { viewport: { width: 1440, height: 900 } } },
+    // needs an app that runs ten times as fast: --constant Simulation.SpeedFactor=10 (see README.md)
+    { name: 'speed', testMatch: 'speed.spec.js', timeout: 100_000, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'desktop', testMatch: 'pixel.spec.js', use: size(1440, 900) },
     { name: 'tablet', testMatch: 'pixel.spec.js', use: size(820, 1180) },
     { name: 'phone', testMatch: 'pixel.spec.js', use: size(390, 844) },

@@ -1,0 +1,285 @@
+mdl 1;
+-- Orders and payments: every card, the retries, the rollback and the refund.
+-- Run: ./mxcli test tests/unit/ -p GitPizza.mpr --local
+
+/**
+ * @test An order copies the cart and its totals
+ * @expect $Order/Subtotal = 3398
+ * @expect $Order/ItemCount = 2
+ * @expect length($Order/CommitHash) = 7
+ * @expect length($Order/TrackingToken) = 32
+ * @expect $Order/Status = Ordering.OrderStatus.PAYMENT_PENDING
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+/
+
+/**
+ * @test An approved card queues the order and empties the cart
+ * @expect $Final/Status = Ordering.OrderStatus.QUEUED
+ * @expect $Final/PaymentStatus = Ordering.PaymentStatus.PAID
+ * @expect $Items = 0
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_4242, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Next = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test VISA_0002 fails with DECLINED
+ * @expect $Final/Status = Ordering.OrderStatus.PAYMENT_FAILED
+ * @expect $Attempt1/FailureCode = Ordering.FailureCode.DECLINED
+ * @expect $Items = 2
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_0002, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Next = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test VISA_9995 fails with INSUFFICIENT_FUNDS
+ * @expect $Final/Status = Ordering.OrderStatus.PAYMENT_FAILED
+ * @expect $Attempt1/FailureCode = Ordering.FailureCode.INSUFFICIENT_FUNDS
+ * @expect $Items = 2
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_9995, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Next = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test AMEX_0005 fails with GATEWAY_TIMEOUT
+ * @expect $Final/Status = Ordering.OrderStatus.PAYMENT_FAILED
+ * @expect $Attempt1/FailureCode = Ordering.FailureCode.GATEWAY_TIMEOUT
+ * @expect $Items = 2
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.AMEX_0005, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Next = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+$Items = call microflow Ordering.Cart_ItemCount (GuestSession = $Session);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test The gateway answers after 3 seconds, a timeout takes 10
+ * @expect secondsBetween($Attempt1/StartedAt, $Attempt1/DueAt) = 10
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.AMEX_0005, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+/
+
+/**
+ * @test Only one attempt runs at a time
+ * @expect $Started1
+ * @expect not($Again)
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_4242, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Again = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_4242, StartedAt = [%CurrentDateTime%]);
+/
+
+/**
+ * @test A retry can succeed
+ * @expect $Final/Status = Ordering.OrderStatus.QUEUED
+ * @expect $Attempt2/AttemptNumber = 2
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_0002, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Started2 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.MASTERCARD_4444, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt2 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 2] first;
+$Paid2 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid2, Attempt = $Attempt2, DecidedAt = [%CurrentDateTime%]);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test The third failure rolls the order back
+ * @expect $Final/Status = Ordering.OrderStatus.CANCELLED
+ * @expect $Final/CancelledBy = Ordering.CancelledBy.SYSTEM
+ * @expect $Final/CancelReason = 'Payment failed 3 times'
+ * @expect $Final/RefundId = empty
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_0002, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Started2 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_0002, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt2 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 2] first;
+$Paid2 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid2, Attempt = $Attempt2, DecidedAt = [%CurrentDateTime%]);
+$Started3 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_9995, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt3 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 3] first;
+$Paid3 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid3, Attempt = $Attempt3, DecidedAt = [%CurrentDateTime%]);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test A queued order is cancelled and refunded in full
+ * @expect $IsCancelled
+ * @expect $Final/Status = Ordering.OrderStatus.CANCELLED
+ * @expect $Final/PaymentStatus = Ordering.PaymentStatus.REFUNDED
+ * @expect startsWith($Final/RefundId, 'rfd_sim_')
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_4242, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Next = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+$IsCancelled = call microflow Ordering.Order_CancelByGuest (PizzaOrder = $Next);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test An order in the oven cannot be cancelled
+ * @expect not($IsCancelled)
+ * @expect $Final/Status = Ordering.OrderStatus.BAKING
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_4242, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Next = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+retrieve $Oven from Simulation.Oven where [Code = 'OVEN_01'] first;
+call microflow Simulation.Kitchen_StartBaking (PizzaOrder = $Next, Oven = $Oven, StartedAt = [%CurrentDateTime%]);
+$IsCancelled = call microflow Ordering.Order_CancelByGuest (PizzaOrder = $Next);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+
+/**
+ * @test Cancelling twice refunds once
+ * @expect $First
+ * @expect not($Second)
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Started1 = call microflow Simulation.Payment_Start (PizzaOrder = $Order, PaymentMethod = Ordering.PaymentMethod.CARD, TestCard = Ordering.TestCard.VISA_4242, StartedAt = [%CurrentDateTime%]);
+retrieve $Attempt1 from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Order and AttemptNumber = 1] first;
+$Paid1 = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+call microflow Simulation.Payment_Decide (PizzaOrder = $Paid1, Attempt = $Attempt1, DecidedAt = [%CurrentDateTime%]);
+$Next = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+$First = call microflow Ordering.Order_CancelByGuest (PizzaOrder = $Next);
+$Second = call microflow Ordering.Order_CancelByGuest (PizzaOrder = $Next);
+$Final = call microflow Ordering.Order_Lock (PizzaOrder = $Order);
+/
+

@@ -1,0 +1,125 @@
+mdl 1;
+-- Who may see an order: its own session, the tracking link and the lookup.
+-- Run: ./mxcli test tests/unit/ -p GitPizza.mpr --local
+
+/**
+ * @test The session that placed the order finds it, another does not
+ * @expect $Own != empty
+ * @expect $Foreign = empty
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Stranger = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%]);
+commit $Stranger;
+$Own = call microflow Ordering.Session_FindOrder (GuestSession = $Session, OrderNumber = 90001);
+$Foreign = call microflow Ordering.Session_FindOrder (GuestSession = $Stranger, OrderNumber = 90001);
+/
+
+/**
+ * @test The tracking token gives access
+ * @expect $Opened != empty
+ * @expect $Found != empty
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Stranger = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%]);
+commit $Stranger;
+$Opened = call microflow Ordering.Session_OpenToken (GuestSession = $Stranger, Token = $Order/"TrackingToken");
+$Found = call microflow Ordering.Session_FindOrder (GuestSession = $Stranger, OrderNumber = 90001);
+/
+
+/**
+ * @test A part of a token gives nothing
+ * @expect $Opened = empty
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Stranger = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%]);
+commit $Stranger;
+$Opened = call microflow Ordering.Session_OpenToken (GuestSession = $Stranger, Token = substring($Order/"TrackingToken", 0, 31));
+/
+
+/**
+ * @test The lookup ignores the case of the email
+ * @expect $Found != empty
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Stranger = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%]);
+commit $Stranger;
+$Found = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = 90001, Email = ' UNIT@Example.com ');
+/
+
+/**
+ * @test The lookup needs the right email
+ * @expect $Found = empty
+ * @expect $Stranger/FailedLookups = 1
+ */
+$Session = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], "OrderType" = Ordering.OrderType.DELIVERY, "Line1" = '500 Test Street', "City" = 'San Francisco', "State" = 'CA', "Zip" = '94105', "ContactName" = 'Unit Test', "ContactEmail" = 'unit@example.com', "ContactPhone" = '(415) 555-0100', "Tip" = Ordering.TipOption.FIFTEEN, "PaymentMethod" = Ordering.PaymentMethod.CARD, "TestCard" = Ordering.TestCard.VISA_4242);
+commit $Session;
+retrieve $Product from Catalog.Product where [ModuleKey = 'boolean-pepperoni'] first;
+$Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+$Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+$Added = call microflow Ordering.Cart_Add (GuestSession = $Session, Configuration = $Configuration, Quantity = 2, EditedLine = empty);
+$Lines = call microflow Ordering.Cart_Lines (GuestSession = $Session);
+$Order = call microflow Ordering.Order_Create (GuestSession = $Session, CartLines = $Lines, Source = Ordering.OrderSource.GUEST, OrderNumber = 90001, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+call microflow Ordering.Session_GrantAccess (GuestSession = $Session, PizzaOrder = $Order, HasPlaced = true);
+$Stranger = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%]);
+commit $Stranger;
+$Found = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = 90001, Email = 'other@example.com');
+/
+
+/**
+ * @test An order of a simulated customer is never found
+ * @expect $Found = empty
+ */
+$Stranger = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%]);
+commit $Stranger;
+retrieve $Simulated from Ordering.PizzaOrder where [Source = 'SIMULATOR'] first;
+$Found = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = $Simulated/"OrderNumber", Email = $Simulated/"ContactEmail");
+/
+
+/**
+ * @test The fifth failure locks the lookup
+ * @expect not($Before)
+ * @expect $After
+ */
+$Stranger = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%]);
+commit $Stranger;
+$F1 = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = 99999, Email = 'x@example.com');
+$F2 = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = 99999, Email = 'x@example.com');
+$F3 = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = 99999, Email = 'x@example.com');
+$F4 = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = 99999, Email = 'x@example.com');
+$Before = call microflow Ordering.Session_IsLookupLocked (GuestSession = $Stranger);
+$F5 = call microflow Ordering.Session_LookupOrder (GuestSession = $Stranger, OrderNumber = 99999, Email = 'x@example.com');
+$After = call microflow Ordering.Session_IsLookupLocked (GuestSession = $Stranger);
+/
+

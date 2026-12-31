@@ -1,0 +1,171 @@
+mdl 1;
+-- Prices, coupons, tax, fee and tip. The expected amounts are the examples of the requirements.
+-- Run: ./mxcli test tests/unit/ -p GitPizza.mpr --local
+
+/**
+ * @test Example A: delivery, 15 % tip
+ * @expect $Totals/Subtotal = 5550
+ * @expect $Totals/Discount = 0
+ * @expect $Totals/DeliveryFee = 0
+ * @expect $Totals/Tax = 479
+ * @expect $Totals/Tip = 833
+ * @expect $Totals/Total = 6862
+ * @expect $Totals/FeeWaiver = Ordering.FeeWaiver.THRESHOLD
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 5550, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.FIFTEEN);
+/
+
+/**
+ * @test Example A: no tip
+ * @expect $Totals/Tip = 0
+ * @expect $Totals/Total = 6029
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 5550, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test Example A: 10 % tip
+ * @expect $Totals/Tip = 555
+ * @expect $Totals/Total = 6584
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 5550, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.TEN);
+/
+
+/**
+ * @test Example A: 20 % tip
+ * @expect $Totals/Tip = 1110
+ * @expect $Totals/Total = 7139
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 5550, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.TWENTY);
+/
+
+/**
+ * @test Example B: delivery with GITHUB_STUDENT
+ * @expect $Totals/Discount = 322
+ * @expect $Totals/DeliveryFee = 399
+ * @expect $Totals/Tax = 158
+ * @expect $Totals/Tip = 274
+ * @expect $Totals/Total = 2658
+ * @expect $Totals/CouponState = Ordering.CouponState.APPLIED
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2149, ItemCount = 2, CouponCode = 'GITHUB_STUDENT', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.FIFTEEN);
+/
+
+/**
+ * @test Example B: pickup has no fee and no tip
+ * @expect $Totals/DeliveryFee = 0
+ * @expect $Totals/Tip = 0
+ * @expect $Totals/Total = 1985
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2149, ItemCount = 2, CouponCode = 'GITHUB_STUDENT', OrderType = Ordering.OrderType.PICKUP, Tip = Ordering.TipOption.FIFTEEN);
+/
+
+/**
+ * @test Example D: pickup without coupon
+ * @expect $Totals/Tax = 162
+ * @expect $Totals/Total = 2036
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 1874, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.PICKUP, Tip = Ordering.TipOption.FIFTEEN);
+/
+
+/**
+ * @test The coupon code ignores case and spaces
+ * @expect $Totals/Discount = 322
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2149, ItemCount = 2, CouponCode = ' github_student ', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test GITHUB_STUDENT gives at most 10 dollars
+ * @expect $Totals/Discount = 1000
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 9000, ItemCount = 2, CouponCode = 'GITHUB_STUDENT', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test GITHUB_STUDENT starts at 20 dollars
+ * @expect $Totals/Discount = 0
+ * @expect $Totals/CouponState = Ordering.CouponState.NOT_APPLIED
+ * @expect $Totals/CouponMessage = 'Add $0.01 more to use GITHUB_STUDENT'
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 1999, ItemCount = 2, CouponCode = 'GITHUB_STUDENT', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test GITHUB_STUDENT applies at exactly 20 dollars
+ * @expect $Totals/Discount = 300
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2000, ItemCount = 2, CouponCode = 'GITHUB_STUDENT', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test FREE_DISPATCH takes the fee away
+ * @expect $Totals/DeliveryFee = 0
+ * @expect $Totals/Discount = 0
+ * @expect $Totals/FeeWaiver = Ordering.FeeWaiver.COUPON
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2500, ItemCount = 2, CouponCode = 'FREE_DISPATCH', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test FREE_DISPATCH is not for pickup
+ * @expect $Totals/CouponState = Ordering.CouponState.NOT_APPLIED
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2500, ItemCount = 2, CouponCode = 'FREE_DISPATCH', OrderType = Ordering.OrderType.PICKUP, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test An expired coupon is invalid
+ * @expect $Totals/Discount = 0
+ * @expect $Totals/CouponState = Ordering.CouponState.INVALID
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2500, ItemCount = 2, CouponCode = 'HOTFIX10', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test An unknown coupon is invalid
+ * @expect $Totals/Discount = 0
+ * @expect $Totals/CouponState = Ordering.CouponState.INVALID
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 2500, ItemCount = 2, CouponCode = 'NOPE', OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test Delivery is free from 40 dollars
+ * @expect $Totals/DeliveryFee = 0
+ * @expect $Totals/MissingForFreeDelivery = 0
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 4000, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test Delivery costs 3.99 below 40 dollars
+ * @expect $Totals/DeliveryFee = 399
+ * @expect $Totals/MissingForFreeDelivery = 1
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 3999, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test The delivery minimum is 15 dollars
+ * @expect $Totals/MissingForMinimum = 1
+ */
+$Totals = call microflow Ordering.Totals_Calculate (Subtotal = 1499, ItemCount = 2, CouponCode = empty, OrderType = Ordering.OrderType.DELIVERY, Tip = Ordering.TipOption.NONE);
+/
+
+/**
+ * @test A percentage is rounded half up
+ * @expect $Half = 1
+ * @expect $Below = 0
+ */
+$Half = call microflow Ordering.SUB_Percentage (Cents = 10, Thousandths = 5000);
+$Below = call microflow Ordering.SUB_Percentage (Cents = 9, Thousandths = 5000);
+/
+
+/**
+ * @test An amount is shown in dollars
+ * @expect $Text = '$1,234.50'
+ */
+$Text = call microflow Catalog.SUB_Money (Cents = 123450);
+/
+
