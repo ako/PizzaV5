@@ -23,7 +23,7 @@ No real pizza, no real payment.
 ./mxcli test tests/unit/ -p GitPizza.mpr --local --require-assertions   # microflow tests; restart the app afterwards
 cd tests/e2e                                                            # the app must be running
 playwright test --project=journeys                 # every story, and two whole orders
-playwright test --project=alone --workers=1        # stock, traffic and reset: these touch everybody's data
+playwright test --project=alone --workers=1        # stock, traffic, couriers and reset: these touch everybody's data
 playwright test --project=desktop --project=tablet --project=phone      # pixel comparison with the prototype
 ```
 

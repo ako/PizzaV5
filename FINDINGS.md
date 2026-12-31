@@ -49,3 +49,38 @@ Each was found by a failing build or browser test, and the fix is covered by one
 - Playwright `--update-snapshots` keeps an old picture that is within tolerance. Use `--update-snapshots=all`.
 - `networkidle` returns at once when it was reached before, and `requestfinished` may never fire. `settled()` in `lib.js` counts requests.
 - One statement that updates an order and its courier deadlocks with the clock. Tests update one table per statement.
+
+**Measuring**
+
+- `mxcli test`, `run --db-name` and the normal app write to the same runtime log. Tests read only what follows the last start or reset.
+- A helper that waited for requests of the page before added ten seconds to many tests. Quick tests then filled the six oven
+  slots, so an order counts as left behind when its test ends.
+
+## 2026-12-31 — Quality at delivery
+
+`mx check`: 0 errors, 43 warnings. `mxcli lint`: 0 errors, 195 warnings, 344 info. Score **28/100** (Security 18, Quality 48,
+Architecture 0, Performance 93, Naming 0, Design 0, Other 0); it was 18 before the fixes below and 93 for the empty project.
+The score takes points off per finding, whatever the size of the app, and a category stops at 0. Read the findings:
+
+| Rule | Findings | Judgement |
+|---|---|---|
+| SEC001, SEC006 no access rules | 25 | On purpose, and stricter: no role reaches this data; microflows check the session. |
+| SEC004 guest access | 1 | On purpose: a shop without accounts. |
+| CONV010 logic in `ACT_` flows | 66 | Convention not followed: short retrieves stand in the action itself. Open. |
+| CONV013 Java error handling | 40 | On purpose: a failure rolls everything back and shows the error screen. |
+| DESIGN001 more than 10 attributes | 19 | On purpose: orders are snapshots, view objects are flat. |
+| ARCH002, ARCH003 | 22 | Reference data written by the seed only; child rows without a code of their own. |
+| MPR017 constant decisions | 11 | False: the seed sets these attributes from Java, which the rule cannot see. |
+| CONV002–005, CUSTOM002 names and defaults | 264 info | Our names do not follow these prefixes. Open; no effect on behaviour. |
+
+Fixed on the way: unique codes and order numbers with messages, indexes on the tables that grow, 33 double writes,
+documentation on every entity, enumeration, page and module, three unused documents.
+
+**Performance**, with 50,000 orders completed today and 750,000 log lines: the figures on the home page took 345 ms of server time,
+because every order of the day was read into memory, twice. Now the database counts them, once: 60 ms. Every other page answers
+in under 0.7 s in the browser. The first page of a new guest takes about 250 ms extra, in which Mendix creates the anonymous user.
+
+**Coverage**: the tests reach 208 of 210 microflows; the other two run at startup or on a schedule.
+
+**Marketplace modules** came with the project template: six of the seven are behind their newest version. No known vulnerabilities in
+Java libraries. Not updated, because Atlas decides how the pages look; update it together with the pixel test.

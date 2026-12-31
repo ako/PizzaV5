@@ -11,5 +11,5 @@ test('the customer collects the order after ninety seconds', async ({ page }) =>
   await forward(number, 'PICKED_UP');
   await expect(page.locator('main')).toContainText(/Picked up at \d\d:\d\d/, { timeout: 5_500 });
   expect(serverLog(`ORDER ${number} READY_FOR_PICKUP -> PICKED_UP by sim/pickup`)).toHaveLength(1);
-  expect(db(`select count(*) from "simulation$simulationevent" where eventtype = 'PICKUP_COMPLETED' and message like '${number} %'`)).toBe('1');
+  expect(db(`select count(*) from "simulation$simulationevent" where eventtype = 'PICKUP_COMPLETED' and message like '${number} %' and occurredat > (select lastresetat from "simulation$worldstate")`)).toBe('1');
 });
