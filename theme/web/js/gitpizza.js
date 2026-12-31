@@ -28,10 +28,12 @@
     open = d;
   }
   // The element that opened a dialog may be drawn again meanwhile, so it is found back by its name.
-  function describe(e) { return e && e !== document.body ? { node: e, label: e.getAttribute('aria-label') || e.textContent } : null; }
+  // the name of a choice without its price, which may have changed when the button is looked up again
+  function labelOf(e) { var n = e.querySelector('.nm, .o-title'); return e.getAttribute('aria-label') || (n || e).textContent; }
+  function describe(e) { return e && e !== document.body ? { node: e, label: labelOf(e) } : null; }
   function find(o) {
     if (o.node.isConnected) return o.node;
-    return Array.prototype.find.call(document.querySelectorAll('button, a[href]'), function (e) { return (e.getAttribute('aria-label') || e.textContent) === o.label; });
+    return Array.prototype.find.call(document.querySelectorAll('button, a[href]'), function (e) { return labelOf(e) === o.label; });
   }
   // The client focuses the first link of a page that opens; only a Tab key shows the skip link.
   var tabbed = false;
@@ -189,10 +191,10 @@
   setInterval(tick, 250);
 
   // ---- an action that changes data runs once: its button is busy until the server has answered
-  var pending = 0, slow = null;
-  function began() { pending++; if (!slow) slow = setTimeout(function () { document.documentElement.classList.add('is-waiting'); }, 1000); }
+  var pending = 0, slow = null, lastBegan = 0, lastEnded = 0;
+  function began() { pending++; lastBegan = Date.now(); if (!slow) slow = setTimeout(function () { document.documentElement.classList.add('is-waiting'); }, 1000); }
   function ended() {
-    pending = Math.max(0, pending - 1); if (pending) return;
+    pending = Math.max(0, pending - 1); lastEnded = Date.now(); if (pending) return;
     clearTimeout(slow); slow = null; document.documentElement.classList.remove('is-waiting');
     document.querySelectorAll('[aria-busy="true"]').forEach(function (b) { b.removeAttribute('aria-busy'); });
   }
@@ -206,6 +208,27 @@
     var b = find(target); if (!b) return;
     b.removeAttribute('aria-busy'); passing = true; b.click(); passing = false;
   }
+  // every choice in the configurator builds on the one before, so quick clicks wait for their turn
+  var turns = [], turnStarted = 0;
+  // a click has had its turn once its requests are answered and handled, or when it made none
+  function turnOver() {
+    var now = Date.now(); if (now - turnStarted > 5000) return true;
+    return !pending && (lastBegan >= turnStarted ? now - lastEnded > 60 : now - turnStarted > 300);
+  }
+  function nextTurn() {
+    if (!turns.length) return;
+    if (!turnOver()) { setTimeout(nextTurn, 20); return; }
+    var t = turns.shift(), b = t.node.isConnected ? t.node : find(t.target);
+    turnStarted = Date.now();
+    if (b && !b.disabled) { passing = true; b.click(); passing = false; }
+    setTimeout(nextTurn, 20);
+  }
+  document.addEventListener('click', function (e) {
+    var b = !passing && e.target.closest && e.target.closest('.conf button'); if (!b) return;
+    if (!turns.length && turnOver()) { turnStarted = Date.now(); return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    turns.push({ node: b, target: describe(b) }); if (turns.length === 1) nextTurn();
+  }, true);
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-busy]'); if (!b) { lastClick = Date.now(); return; }
     if (b.getAttribute('aria-busy') === 'true') { e.preventDefault(); e.stopImmediatePropagation(); return; }
