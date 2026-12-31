@@ -77,7 +77,7 @@ for (const s of SCENES) {
     await settled(page);
     await page.evaluate(() => { window.scrollTo(0, 0); if (document.activeElement) document.activeElement.blur(); });
     if (PROTO) await followStories(page);
-    await page.addStyleTag({ content: ['.toasts', '.proto-fab', '.icon-btn.flat' /* US-110 adds a close button */, '.real' /* US-061 adds the real-world name */, '.paid-at' /* US-166 adds the paid time */, '.diet-filter' /* US-033 adds the filter chips */, ...(s.hide || [])].join() + ' { display: none !important; } code { visibility: hidden; } .manifest pre { display: block !important; } .manifest .term-bar .btn { display: none; } .manifest .term-bar .hide-phone { display: inline !important; } .modal .term-body { height: 90px; overflow: hidden; }' });
+    await page.addStyleTag({ content: ['.toasts', '.proto-fab', ...(page.viewportSize().width < 1024 ? ['.app-header .grep'] : []) /* US-001 keeps the search on a tablet */, '.icon-btn.flat' /* US-110 adds a close button */, '.real' /* US-061 adds the real-world name */, '.paid-at' /* US-166 adds the paid time */, '.diet-filter' /* US-033 adds the filter chips */, ...(s.hide || [])].join() + ' { display: none !important; } code { visibility: hidden; } .manifest pre { display: block !important; } .manifest .term-bar .btn { display: none; } .manifest .term-bar .hide-phone { display: inline !important; } .modal .term-body { height: 90px; overflow: hidden; }' });
     await page.mouse.move(0, 0);
     // long lists repeat the same card: 3000 pixels of a page show every kind of element
     const clip = await page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: Math.min(3000, document.documentElement.scrollHeight) }));

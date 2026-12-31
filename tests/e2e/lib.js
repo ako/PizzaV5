@@ -6,6 +6,7 @@ async function signOut(page) {
   if (process.env.TARGET === 'prototype' || page.isClosed()) return;
   await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
   await page.context().setOffline(false).catch(() => {});
+  await page.waitForFunction(() => window.mx && window.mx.logout && window.mx.session && window.mx.session.sessionData, null, { timeout: 5000 }).catch(() => {});
   await page.route('**/xas/**', r => /get_session_data/.test(r.request().postData() || '') ? r.abort() : r.fallback());
   const done = page.waitForResponse(r => /"logout"/.test(r.request().postData() || ''), { timeout: 3000 }).catch(() => {});
   await page.evaluate(() => { window.mx.logout(); }).catch(() => {});
@@ -57,4 +58,28 @@ async function order(page, { pickup = false, address = ADDRESS, contact = CONTAC
   await page.waitForURL(/confirmation/, { timeout: 20_000 });
   return page.url().match(/(\d+)$/)[1].replace(/^/, 'MX-');
 }
-module.exports = { signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
+/** Runs a statement on the database of the local app. Tests use it only to skip waiting time and to prepare a situation. */
+function db(sql) {
+  const { execFileSync } = require('child_process');
+  const env = { PGPASSWORD: 'mendix', ...process.env };
+  return execFileSync('psql', ['-h', '127.0.0.1', '-U', 'mendix', process.env.DB_NAME || 'gitpizza', '-Atq', '-c', sql], { env }).toString().trim();
+}
+const number = order => String(order).replace('MX-', '');
+const status = order => db(`select status from "ordering$pizzaorder" where ordernumber = ${number(order)}`);
+/** Lets the kitchen and the couriers finish their current step at once, again and again, until the order has the given status. */
+async function forward(order, target) {
+  for (let i = 0; i < 60; i++) {
+    if (status(order) === target) return;
+    db(`update "ordering$pizzaorder" set nextstepat = now() at time zone 'utc' where ordernumber = ${number(order)} and nextstepat > now() at time zone 'utc';
+        update "simulation$courier" set nextstepat = now() at time zone 'utc' where status <> 'OFF_DUTY' and nextstepat > now() at time zone 'utc'`);
+    await new Promise(r => setTimeout(r, 400));
+  }
+  throw new Error(`${order} is ${status(order)}, not ${target}`);
+}
+const cartButton = page => page.getByRole('button', { name: /^Cart \(manifest/ }).first();
+async function openCart(page) { await cartButton(page).click(); await page.locator('.drawer').waitFor(); }
+const toast = (page, text) => page.locator('.toast').filter({ hasText: text });
+/** True when the page can be scrolled sideways. */
+const sideways = page => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+const PHONE = { width: 390, height: 844 }, TABLET = { width: 820, height: 1180 }, DESKTOP = { width: 1440, height: 900 };
+module.exports = { db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
