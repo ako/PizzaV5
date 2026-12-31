@@ -219,6 +219,8 @@
   }, true);
 
   var due = false;
-  function sync() { due = false; syncDialog(); syncCarousel(); syncLogs(); markTyped(); syncFields(); syncClientDialogs(); syncErrors(); tick(); }
+  // the client puts the application title before a page title, also when there is none
+  function syncTitle() { if (document.title.indexOf('- ') === 0) document.title = document.title.slice(2); }
+  function sync() { due = false; syncTitle(); syncDialog(); syncCarousel(); syncLogs(); markTyped(); syncFields(); syncClientDialogs(); syncErrors(); tick(); }
   new MutationObserver(function () { if (!due) { due = true; requestAnimationFrame(sync); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-error-summary', 'class', 'data-countdown', 'data-origin'] });
 })();
