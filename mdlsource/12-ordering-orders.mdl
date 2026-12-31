@@ -1,0 +1,267 @@
+mdl 1;
+
+-- The life of an order: creation, status changes, log and access.
+
+/** Waits for the row lock of an order and returns its current state. Every status change starts here. */
+create or modify microflow Ordering.Order_Lock ($PizzaOrder: Ordering.PizzaOrder) returns Ordering.PizzaOrder as $Current
+folder 'Lifecycle'
+begin
+  call java action Ordering.LockRow (Target = $PizzaOrder);
+  retrieve $Current from Ordering.PizzaOrder where [id = $PizzaOrder] first;
+  return $Current;
+end;
+
+/** Writes a line in the log of an order. */
+create or modify microflow Ordering.Order_Log ($PizzaOrder: Ordering.PizzaOrder, $LoggedAt: DateTime, $Level: Enum Ordering.LogLevel, $Tag: String, $Message: String, $IsCustomerVisible: Boolean)
+folder 'Lifecycle'
+begin
+  retrieve $Earlier from Ordering.LogLine where [Ordering.LogLine_PizzaOrder = $PizzaOrder];
+  $Count = count $Earlier;
+  $LogLine = create Ordering.LogLine ("Sequence" = $Count + 1, "LoggedAt" = $LoggedAt, "Level" = $Level, "Tag" = $Tag, "Message" = $Message, "IsCustomerVisible" = $IsCustomerVisible, Ordering.LogLine_PizzaOrder = $PizzaOrder);
+  commit $LogLine;
+end;
+
+/** The pipeline stage of a status: 1 - 5, or 0 when the kitchen has not received the order. */
+create or modify microflow Ordering.SUB_Status_Stage ($Status: Enum Ordering.OrderStatus) returns Integer as $Stage
+folder 'Lifecycle'
+begin
+  return if $Status = Ordering.OrderStatus.QUEUED then 1
+    else if $Status = Ordering.OrderStatus.BAKING then 2
+    else if $Status = Ordering.OrderStatus.QA_CHECK then 3
+    else if $Status = Ordering.OrderStatus.READY_FOR_DISPATCH or $Status = Ordering.OrderStatus.READY_FOR_PICKUP or $Status = Ordering.OrderStatus.OUT_FOR_DELIVERY then 4
+    else if $Status = Ordering.OrderStatus.DELIVERED or $Status = Ordering.OrderStatus.PICKED_UP then 5
+    else 0;
+end;
+
+/** Moves an order to another status: timestamps, audit trail and one line in the server log.
+    The caller holds the lock of the order (Order_Lock) and has checked that the change is allowed. */
+create or modify microflow Ordering.Order_ChangeStatus ($PizzaOrder: Ordering.PizzaOrder, $ToStatus: Enum Ordering.OrderStatus, $ChangedAt: DateTime, $NextStepAt: DateTime, $Actor: String)
+folder 'Lifecycle'
+begin
+  declare $FromStatus Enum Ordering.OrderStatus = $PizzaOrder/"Status";
+  $Stage = call microflow Ordering.SUB_Status_Stage (Status = $ToStatus);
+  retrieve $Earlier from Ordering.StatusChange where [Ordering.StatusChange_PizzaOrder = $PizzaOrder];
+  $EarlierCount = count $Earlier;
+  $StatusChange = create Ordering.StatusChange ("Sequence" = $EarlierCount + 1, "FromStatus" = $FromStatus, "ToStatus" = $ToStatus, "ChangedAt" = $ChangedAt, "Actor" = $Actor, Ordering.StatusChange_PizzaOrder = $PizzaOrder);
+  change $PizzaOrder ("Status" = $ToStatus, "StageStartedAt" = $ChangedAt, "NextStepAt" = $NextStepAt, "LastStage" = if $Stage > 0 then $Stage else $PizzaOrder/"LastStage",
+    "FailedAt" = if $ToStatus = Ordering.OrderStatus.PAYMENT_FAILED then $ChangedAt else $PizzaOrder/"FailedAt",
+    "QueuedAt" = if $ToStatus = Ordering.OrderStatus.QUEUED then $ChangedAt else $PizzaOrder/"QueuedAt",
+    "BakingAt" = if $ToStatus = Ordering.OrderStatus.BAKING then $ChangedAt else $PizzaOrder/"BakingAt",
+    "QaAt" = if $ToStatus = Ordering.OrderStatus.QA_CHECK then $ChangedAt else $PizzaOrder/"QaAt",
+    "ReadyAt" = if $ToStatus = Ordering.OrderStatus.READY_FOR_DISPATCH or $ToStatus = Ordering.OrderStatus.READY_FOR_PICKUP then $ChangedAt else $PizzaOrder/"ReadyAt",
+    "DispatchedAt" = if $ToStatus = Ordering.OrderStatus.OUT_FOR_DELIVERY then $ChangedAt else $PizzaOrder/"DispatchedAt",
+    "CompletedAt" = if $Stage = 5 then $ChangedAt else $PizzaOrder/"CompletedAt",
+    "CancelledAt" = if $ToStatus = Ordering.OrderStatus.CANCELLED then $ChangedAt else $PizzaOrder/"CancelledAt");
+  commit $StatusChange;
+  commit $PizzaOrder;
+  @caption 'Live order?'
+  if not($PizzaOrder/"IsSeed") then
+    log info node 'Simulation' 'ORDER MX-{1} {2} -> {3} by {4}' with ({1} = toString($PizzaOrder/"OrderNumber"), {2} = getKey($FromStatus), {3} = getKey($ToStatus), {4} = $Actor);
+  end if;
+end;
+
+/** Takes the next order number. */
+create or modify microflow Ordering.SUB_NextOrderNumber () returns Integer as $OrderNumber
+folder 'Creation'
+begin
+  $Store = call microflow Ordering.Store_Get ();
+  call java action Ordering.LockRow (Target = $Store);
+  retrieve $Current from Ordering.Store where [id = $Store] first;
+  change $Current ("LastOrderNumber" = $Current/"LastOrderNumber" + 1);
+  commit $Current;
+  return $Current/"LastOrderNumber";
+end;
+
+/** Copies the parts of a configuration to an order line, so that the receipt never changes afterwards. */
+create or modify microflow Ordering.SUB_OrderLine_AddParts ($OrderLine: Ordering.OrderLine, $Parts: List of Catalog.ConfigurationPart)
+folder 'Creation'
+begin
+  $OrderLineParts = create list of Ordering.OrderLinePart;
+  loop $Part in $Parts
+  begin
+    $Position = count $OrderLineParts;
+    $OrderLinePart = create Ordering.OrderLinePart ("SortOrder" = $Position + 1, "Name" = $Part/"Name", "IsDefault" = $Part/"IsDefault", "Price" = $Part/"Price",
+      "PartKind" = if $Part/"PartKind" = 'EXTRA' then Ordering.PartKind.EXTRA else if $Part/"PartKind" = 'REMOVED' then Ordering.PartKind.REMOVED else Ordering.PartKind.BASE,
+      "Label" = if $Part/"PartKind" = 'EXTRA' then 'ADD' else if $Part/"PartKind" = 'REMOVED' then 'REMOVE' else $Part/"PartKind", Ordering.OrderLinePart_OrderLine = $OrderLine);
+    add $OrderLinePart to $OrderLineParts;
+  end loop;
+  commit $OrderLineParts;
+end;
+
+/** Copies the cart lines to an order. Returns the number of pizza slices, which the quality check reports. */
+create or modify microflow Ordering.SUB_Order_AddLines ($PizzaOrder: Ordering.PizzaOrder, $CartLines: List of Ordering.CartLine) returns Integer as $Slices
+folder 'Creation'
+begin
+  declare $Slices Integer = 0;
+  loop $CartLine in $CartLines
+  begin
+    retrieve $Product from $CartLine/Ordering.CartLine_Product;
+    $Configuration = call microflow Ordering.SUB_CartLine_Configuration (CartLine = $CartLine, Product = $Product);
+    $Parts = call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+    declare $IsPizza Boolean = $Product/"Kind" = Catalog.ProductKind.PIZZA;
+    $OrderLine = create Ordering.OrderLine ("SortOrder" = $CartLine/"SortOrder", "ProductCode" = $Product/"Code", "ProductName" = $Product/"Name", "RealName" = $Product/"RealName", "IsPizza" = $IsPizza,
+      "SizeLabel" = $Configuration/"SizeLabel", "Summary" = $Configuration/"Summary", "Allergens" = $Configuration/"AllergenText", "Quantity" = $CartLine/"Quantity",
+      "UnitPrice" = $Configuration/"UnitPrice", "LineTotal" = $Configuration/"UnitPrice" * $CartLine/"Quantity", Ordering.OrderLine_PizzaOrder = $PizzaOrder);
+    commit $OrderLine;
+    call microflow Ordering.SUB_OrderLine_AddParts (OrderLine = $OrderLine, Parts = $Parts);
+    set $Slices = $Slices + (if not($IsPizza) then 0 else $CartLine/"Quantity" * (if $Product/"SlicesOverride" > 0 then $Product/"SlicesOverride" else if $CartLine/"Size" = Catalog.ProductSize.SMALL then 6 else 8));
+  end loop;
+  return $Slices;
+end;
+
+/** Creates an order in PAYMENT_PENDING from a filled-in session and its cart lines.
+    Also used for the orders of simulated customers and for the seed orders, so that every order follows the same price rules. */
+create or modify microflow Ordering.Order_Create ($GuestSession: Ordering.GuestSession, $CartLines: List of Ordering.CartLine, $Source: Enum Ordering.OrderSource, $OrderNumber: Integer, $CommitHash: String, $PlacedAt: DateTime, $IsSeed: Boolean)
+returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Creation'
+begin
+  declare $IsDelivery Boolean = $GuestSession/"OrderType" = Ordering.OrderType.DELIVERY;
+  $Totals = call microflow Ordering.Cart_Totals (GuestSession = $GuestSession, CartLines = $CartLines, OrderType = $GuestSession/"OrderType");
+  $NewHash = call java action Ordering.RandomHex (Length = 7);
+  declare $Hash String = if $CommitHash = empty then $NewHash else $CommitHash;
+  $Token = call java action Ordering.RandomHex (Length = 32);
+  retrieve $Zone from Ordering.DeliveryZone where [Zip = $GuestSession/Zip] first;
+  $PizzaOrder = create Ordering.PizzaOrder ("OrderNumber" = $OrderNumber, "CommitHash" = $Hash, "TrackingToken" = $Token, "OrderType" = $GuestSession/"OrderType", "Status" = Ordering.OrderStatus.PAYMENT_PENDING,
+    "Source" = $Source, "IsSeed" = $IsSeed, "PlacedAt" = $PlacedAt, "StageStartedAt" = $PlacedAt,
+    "ContactName" = $GuestSession/"ContactName", "ContactEmail" = toLowerCase($GuestSession/"ContactEmail"), "ContactPhone" = $GuestSession/"ContactPhone",
+    "Line1" = if $IsDelivery then $GuestSession/"Line1" else empty, "Line2" = if $IsDelivery then $GuestSession/"Line2" else empty, "City" = if $IsDelivery then $GuestSession/"City" else empty,
+    "State" = if $IsDelivery then $GuestSession/"State" else empty, "Zip" = if $IsDelivery then $GuestSession/"Zip" else empty, "Notes" = if $IsDelivery then $GuestSession/"Notes" else empty,
+    "DistanceMiles" = if $IsDelivery and $Zone != empty then $Zone/"DistanceMiles" else 0,
+    "Subtotal" = $Totals/"Subtotal", "Discount" = $Totals/"Discount", "CouponCode" = if $Totals/"CouponState" = Ordering.CouponState.APPLIED then $Totals/"CouponCode" else empty,
+    "DeliveryFee" = $Totals/"DeliveryFee", "FeeWaiver" = $Totals/"FeeWaiver", "Tax" = $Totals/"Tax", "TipPercent" = $Totals/"TipPercent", "Tip" = $Totals/"Tip", "Total" = $Totals/"Total", "ItemCount" = $Totals/"ItemCount");
+  commit $PizzaOrder;
+  $Slices = call microflow Ordering.SUB_Order_AddLines (PizzaOrder = $PizzaOrder, CartLines = $CartLines);
+  change $PizzaOrder ("SliceCount" = $Slices);
+  commit $PizzaOrder;
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $PlacedAt, Level = Ordering.LogLevel.SUCCESS, Tag = 'INIT', Message = 'Order MX-' + toString($OrderNumber) + ' staged. Commit #' + $Hash + ' signed.', IsCustomerVisible = true);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $PlacedAt, Level = Ordering.LogLevel.INFO, Tag = 'PAYMENT', Message = 'Handshake with payment gateway (simulated)…', IsCustomerVisible = true);
+  return $PizzaOrder;
+end;
+
+/** Gives a browser session access to an order, and makes it the session's most recent order. */
+create or modify microflow Ordering.Session_GrantAccess ($GuestSession: Ordering.GuestSession, $PizzaOrder: Ordering.PizzaOrder, $HasPlaced: Boolean)
+folder 'Access'
+begin
+  retrieve $Known from Ordering.OrderAccess where [Ordering.OrderAccess_GuestSession = $GuestSession and Ordering.OrderAccess_PizzaOrder = $PizzaOrder] first;
+  @caption 'Access already given?'
+  if $Known = empty then
+    $New = create Ordering.OrderAccess ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $HasPlaced, Ordering.OrderAccess_GuestSession = $GuestSession, Ordering.OrderAccess_PizzaOrder = $PizzaOrder);
+    commit $New;
+  else
+    change $Known ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $Known/"HasPlaced" or $HasPlaced);
+    commit $Known;
+  end if;
+end;
+
+/** The order with this number, if the session may see it; empty otherwise, whether or not the order exists. */
+create or modify microflow Ordering.Session_FindOrder ($GuestSession: Ordering.GuestSession, $OrderNumber: Integer) returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Access'
+begin
+  retrieve $PizzaOrder from Ordering.PizzaOrder where [OrderNumber = $OrderNumber and Ordering.OrderAccess_PizzaOrder/Ordering.OrderAccess/Ordering.OrderAccess_GuestSession = $GuestSession] first;
+  return $PizzaOrder;
+end;
+
+/** The most recent order that was placed, found or opened in the session. */
+create or modify microflow Ordering.Session_LatestOrder ($GuestSession: Ordering.GuestSession) returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Access'
+begin
+  retrieve $Access from Ordering.OrderAccess where [Ordering.OrderAccess_GuestSession = $GuestSession] sort by "OpenedAt" desc first;
+  @caption 'Any order?'
+  if $Access = empty then
+    return empty;
+  end if;
+  retrieve $PizzaOrder from $Access/Ordering.OrderAccess_PizzaOrder;
+  return $PizzaOrder;
+end;
+
+/** Opens an order with its tracking token. The session gets access to it. Empty when the token is unknown. */
+create or modify microflow Ordering.Session_OpenToken ($GuestSession: Ordering.GuestSession, $Token: String) returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Access'
+begin
+  @caption 'Complete token?'
+  if $Token = empty or length($Token) != 32 then
+    return empty;
+  end if;
+  retrieve $PizzaOrder from Ordering.PizzaOrder where [TrackingToken = $Token and Source = 'GUEST'] first;
+  @caption 'Known token?'
+  if $PizzaOrder != empty then
+    call microflow Ordering.Session_GrantAccess (GuestSession = $GuestSession, PizzaOrder = $PizzaOrder, HasPlaced = false);
+  end if;
+  return $PizzaOrder;
+end;
+
+/** Tells whether the session has to wait before it may look up an order again. */
+create or modify microflow Ordering.Session_IsLookupLocked ($GuestSession: Ordering.GuestSession) returns Boolean as $IsLocked
+folder 'Access'
+begin
+  return $GuestSession/"LookupLockedUntil" != empty and $GuestSession/"LookupLockedUntil" > [%CurrentDateTime%];
+end;
+
+/** Counts a failed lookup. The fifth within ten minutes locks the lookup for ten minutes. */
+create or modify microflow Ordering.SUB_Session_CountFailedLookup ($GuestSession: Ordering.GuestSession)
+folder 'Access'
+begin
+  declare $IsNewSeries Boolean = $GuestSession/"FirstFailedLookupAt" = empty or $GuestSession/"FirstFailedLookupAt" < addMinutes([%CurrentDateTime%], -10);
+  declare $Failures Integer = if $IsNewSeries then 1 else $GuestSession/"FailedLookups" + 1;
+  change $GuestSession ("FailedLookups" = if $Failures >= 5 then 0 else $Failures, "FirstFailedLookupAt" = if $IsNewSeries then [%CurrentDateTime%] else $GuestSession/"FirstFailedLookupAt",
+    "LookupLockedUntil" = if $Failures >= 5 then addMinutes([%CurrentDateTime%], 10) else empty);
+  commit $GuestSession;
+end;
+
+/** Finds a guest order by its number and the email used at checkout. Never tells which of the two is wrong. */
+create or modify microflow Ordering.Session_LookupOrder ($GuestSession: Ordering.GuestSession, $OrderNumber: Integer, $Email: String) returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Access'
+begin
+  declare $CleanEmail String = toLowerCase(trim($Email));
+  retrieve $PizzaOrder from Ordering.PizzaOrder where [OrderNumber = $OrderNumber and ContactEmail = $CleanEmail and Source = 'GUEST'] first;
+  @caption 'Found?'
+  if $PizzaOrder = empty then
+    call microflow Ordering.SUB_Session_CountFailedLookup (GuestSession = $GuestSession);
+  else
+    call microflow Ordering.Session_GrantAccess (GuestSession = $GuestSession, PizzaOrder = $PizzaOrder, HasPlaced = false);
+    change $GuestSession ("FailedLookups" = 0, "FirstFailedLookupAt" = empty);
+    commit $GuestSession;
+  end if;
+  return $PizzaOrder;
+end;
+
+/** Refunds the paid attempt of an order in full. Does nothing for an unpaid order. */
+create or modify microflow Ordering.SUB_Order_Refund ($PizzaOrder: Ordering.PizzaOrder, $RefundedAt: DateTime)
+folder 'Lifecycle'
+begin
+  @caption 'Paid?'
+  if $PizzaOrder/"PaymentStatus" = Ordering.PaymentStatus.PAID then
+    $Code = call java action Ordering.RandomHex (Length = 12);
+    retrieve $Attempt from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $PizzaOrder and Status = 'SUCCEEDED'] first;
+    change $Attempt ("Status" = Ordering.AttemptStatus.REFUNDED, "RefundId" = 'rfd_sim_' + $Code, "RefundedAt" = $RefundedAt);
+    change $PizzaOrder ("PaymentStatus" = Ordering.PaymentStatus.REFUNDED, "RefundId" = 'rfd_sim_' + $Code, "RefundedAt" = $RefundedAt);
+    commit $Attempt;
+    commit $PizzaOrder;
+  end if;
+end;
+
+/** Cancels an order whose lock the caller holds: refund if paid, reason, log line and status. */
+create or modify microflow Ordering.Order_Cancel ($PizzaOrder: Ordering.PizzaOrder, $CancelledBy: Enum Ordering.CancelledBy, $Reason: String, $LogMessage: String, $Actor: String, $CancelledAt: DateTime)
+folder 'Lifecycle'
+begin
+  change $PizzaOrder ("CancelledBy" = $CancelledBy, "CancelReason" = $Reason);
+  call microflow Ordering.SUB_Order_Refund (PizzaOrder = $PizzaOrder, RefundedAt = $CancelledAt);
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.CANCELLED, ChangedAt = $CancelledAt, NextStepAt = empty, Actor = $Actor);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $CancelledAt, Level = Ordering.LogLevel.ERROR, Tag = 'ROLLBACK', Message = $LogMessage, IsCustomerVisible = true);
+end;
+
+/** Cancels an order at the guest's request. Returns false, and changes nothing, when the kitchen already started or the order is closed. */
+create or modify microflow Ordering.Order_CancelByGuest ($PizzaOrder: Ordering.PizzaOrder) returns Boolean as $IsCancelled
+folder 'Lifecycle'
+begin
+  $Current = call microflow Ordering.Order_Lock (PizzaOrder = $PizzaOrder);
+  @caption 'Not paid yet?'
+  if $Current/"Status" = Ordering.OrderStatus.PAYMENT_FAILED then
+    call microflow Ordering.Order_Cancel (PizzaOrder = $Current, CancelledBy = Ordering.CancelledBy.GUEST, Reason = 'Cancelled by customer before payment', LogMessage = 'Order rolled back by customer before payment.', Actor = 'guest', CancelledAt = [%CurrentDateTime%]);
+    return true;
+  elsif $Current/"Status" = Ordering.OrderStatus.QUEUED then
+    call microflow Ordering.Order_Cancel (PizzaOrder = $Current, CancelledBy = Ordering.CancelledBy.GUEST, Reason = 'Cancelled by customer', LogMessage = 'Order rolled back by customer. Refund issued.', Actor = 'guest', CancelledAt = [%CurrentDateTime%]);
+    return true;
+  end if;
+  return false;
+end;

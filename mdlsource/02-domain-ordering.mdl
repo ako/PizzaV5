@@ -1,0 +1,115 @@
+mdl 1;
+
+-- Guest sessions, carts and orders, from checkout to receipt.
+
+create module Ordering;
+create or modify module role Ordering.Guest description 'Works on the own cart and orders through microflows';
+
+create or modify enumeration Ordering.OrderType ("DELIVERY" 'Delivery', "PICKUP" 'Pickup');
+create or modify enumeration Ordering.OrderSource ("GUEST" 'Guest', "SIMULATOR" 'Simulator');
+/** Lifecycle of an order. The captions are the plain labels shown next to the developer label. */
+create or modify enumeration Ordering.OrderStatus (
+  "PAYMENT_PENDING" 'Awaiting payment', "PAYMENT_FAILED" 'Payment failed', "QUEUED" 'Order received', "BAKING" 'In the oven',
+  "QA_CHECK" 'Quality check & packing', "READY_FOR_DISPATCH" 'Waiting for courier', "READY_FOR_PICKUP" 'Ready for pickup',
+  "OUT_FOR_DELIVERY" 'On the way', "DELIVERED" 'Delivered', "PICKED_UP" 'Picked up', "CANCELLED" 'Cancelled'
+);
+create or modify enumeration Ordering.PaymentStatus ("UNPAID" 'Unpaid', "PAID" 'Paid', "REFUNDED" 'Refunded');
+create or modify enumeration Ordering.PaymentMethod ("CARD" 'Card', "APPLE_PAY" 'Apple Pay', "GOOGLE_PAY" 'Google Pay');
+create or modify enumeration Ordering.TestCard (
+  "VISA_4242" 'Visa •••• 4242', "MASTERCARD_4444" 'Mastercard •••• 4444', "VISA_0002" 'Visa •••• 0002', "VISA_9995" 'Visa •••• 9995', "AMEX_0005" 'Amex •••• 0005'
+);
+create or modify enumeration Ordering.AttemptStatus ("PROCESSING" 'Processing', "SUCCEEDED" 'Succeeded', "FAILED" 'Failed', "REFUNDED" 'Refunded');
+create or modify enumeration Ordering.FailureCode ("DECLINED" 'Card declined by issuer', "INSUFFICIENT_FUNDS" 'Insufficient funds', "GATEWAY_TIMEOUT" 'Payment gateway timed out');
+create or modify enumeration Ordering.TipOption ("NONE" 'No tip', "TEN" '10 %', "FIFTEEN" '15 %', "TWENTY" '20 %');
+create or modify enumeration Ordering.CouponType ("PERCENT" 'Percentage', "FREE_DELIVERY" 'Free delivery');
+create or modify enumeration Ordering.CouponState ("NONE" 'No coupon', "APPLIED" 'Applied', "NOT_APPLIED" 'Not applied', "INVALID" 'Invalid');
+create or modify enumeration Ordering.FeeWaiver ("NONE" 'Not waived', "THRESHOLD" 'Free from the threshold', "COUPON" 'Free with a coupon');
+create or modify enumeration Ordering.CancelledBy ("GUEST" 'Guest', "STORE" 'Store', "SYSTEM" 'System');
+/** What happened when something was added to the cart or changed in it. */
+create or modify enumeration Ordering.CartOutcome ("DONE" 'Done', "LINE_FULL" 'Maximum per line reached', "CART_FULL" 'Maximum per cart reached', "UNAVAILABLE" 'Not available');
+create or modify enumeration Ordering.LogLevel ("DEBUG" 'Debug', "INFO" 'Info', "SUCCESS" 'Success', "WARN" 'Warning', "ERROR" 'Error');
+create or modify enumeration Ordering.PartKind ("INFO" 'Info', "BASE" 'Base', "EXTRA" 'Extra', "REMOVED" 'Removed');
+create or modify enumeration Ordering.ToastKind ("SUCCESS" 'Success', "INFO" 'Info', "WARN" 'Warning', "ERROR" 'Error');
+
+/** The one store: address, prices and limits that are not per product. */
+create or modify persistent entity Ordering.Store (
+  "Name": String(100), "Address": String(200), "Phone": String(30), "TaxPermille1000": Integer default 8625, "DeliveryFee": Integer default 399,
+  "FreeDeliveryFrom": Integer default 4000, "MinimumForDelivery": Integer default 1500, "MaxPerLine": Integer default 10, "MaxItems": Integer default 30,
+  "AllergenNotice": String(1000), "LastOrderNumber": Integer default 1046
+);
+create or modify persistent entity Ordering.DeliveryZone ("Zip": String(5) not null, "Name": String(60), "DistanceMiles": Decimal default 0, "IsActive": Boolean default true) index ("Zip");
+create or modify persistent entity Ordering.Coupon (
+  "Code": String(30) not null, "Description": String(200), "CouponType": Enum Ordering.CouponType, "Percentage": Integer default 0,
+  "MaxDiscount": Integer, "MinimumSubtotal": Integer default 0, "ValidUntil": DateTime, "IsDeliveryOnly": Boolean default false
+) index ("Code");
+
+/** One browser session: its cart, the checkout form as filled in so far, and its lookup attempts. */
+create or modify persistent entity Ordering.GuestSession (
+  "StartedAt": DateTime, "LastSeenAt": DateTime, "CouponCode": String(30),
+  "OrderType": Enum Ordering.OrderType default 'DELIVERY', "Line1": String(100), "Line2": String(100), "City": String(60) default 'San Francisco',
+  "State": String(20) default 'CA', "Zip": String(10), "Notes": String(200), "ContactName": String(80), "ContactEmail": String(120), "ContactPhone": String(30),
+  "PaymentMethod": Enum Ordering.PaymentMethod default 'CARD', "TestCard": Enum Ordering.TestCard default 'VISA_4242', "Tip": Enum Ordering.TipOption default 'FIFTEEN',
+  "FailedLookups": Integer default 0, "FirstFailedLookupAt": DateTime, "LookupLockedUntil": DateTime,
+  "ToastText": String(300), "ToastKind": Enum Ordering.ToastKind, "ToastLink": String(40), "ReturnTo": String(20)
+);
+create or modify persistent entity Ordering.CartLine (
+  "SortOrder": Integer default 0, "Size": Enum Catalog.ProductSize, "Crust": String(10), "Sauce": String(10), "Cheese": String(10),
+  "Extras": String(200) default '|', "Removed": String(400) default '|', "ConfigKey": String(1000), "Quantity": Integer default 1,
+  "UnitPrice": Integer default 0, "SizeLabel": String(40), "Summary": String(1000), "IsAvailable": Boolean default true
+);
+
+create or modify persistent entity Ordering.PizzaOrder (
+  "OrderNumber": Integer not null, "CommitHash": String(7), "TrackingToken": String(64), "OrderType": Enum Ordering.OrderType, "Status": Enum Ordering.OrderStatus,
+  "PaymentStatus": Enum Ordering.PaymentStatus default 'UNPAID', "Source": Enum Ordering.OrderSource default 'GUEST',
+  "ContactName": String(80), "ContactEmail": String(120), "ContactPhone": String(30),
+  "Line1": String(100), "Line2": String(100), "City": String(60), "State": String(20), "Zip": String(10), "Notes": String(200), "DistanceMiles": Decimal default 0,
+  "Subtotal": Integer default 0, "Discount": Integer default 0, "CouponCode": String(30), "DeliveryFee": Integer default 0, "FeeWaiver": Enum Ordering.FeeWaiver default 'NONE',
+  "Tax": Integer default 0, "TipPercent": Integer default 0, "Tip": Integer default 0, "Total": Integer default 0, "ItemCount": Integer default 0, "SliceCount": Integer default 0,
+  "PaymentLabel": String(40), "TransactionId": String(40), "RefundId": String(40),
+  "PlacedAt": DateTime, "PaidAt": DateTime, "FailedAt": DateTime, "QueuedAt": DateTime, "BakingAt": DateTime, "QaAt": DateTime, "ReadyAt": DateTime,
+  "DispatchedAt": DateTime, "CompletedAt": DateTime, "CancelledAt": DateTime, "RefundedAt": DateTime,
+  "CancelledBy": Enum Ordering.CancelledBy, "CancelReason": String(200), "LastStage": Integer default 0,
+  "StageStartedAt": DateTime, "NextStepAt": DateTime, "IsSeed": Boolean default false, "OvenCode": String(10), "OvenName": String(40), "CourierCode": String(10), "CourierHandle": String(60), "CourierVehicle": String(40),
+  "CourierName": String(60), "CourierPlate": String(20), "CourierIcon": String(40)
+) index ("OrderNumber") index ("TrackingToken") index ("Status", "QueuedAt") index ("Source", "Status") index ("CompletedAt");
+
+/** What was ordered, as a snapshot: later menu changes never alter an order. */
+create or modify persistent entity Ordering.OrderLine (
+  "SortOrder": Integer default 0, "ProductCode": String(10), "ProductName": String(80), "RealName": String(80), "IsPizza": Boolean default false, "SizeLabel": String(40),
+  "Summary": String(1000), "Allergens": String(500), "Quantity": Integer default 1, "UnitPrice": Integer default 0, "LineTotal": Integer default 0
+);
+create or modify persistent entity Ordering.OrderLinePart (
+  "SortOrder": Integer default 0, "PartKind": Enum Ordering.PartKind, "Label": String(20), "Name": String(80), "IsDefault": Boolean default false, "Price": Integer default 0
+);
+create or modify persistent entity Ordering.PaymentAttempt (
+  "AttemptNumber": Integer default 1, "Method": Enum Ordering.PaymentMethod, "TestCard": Enum Ordering.TestCard, "Label": String(40), "Amount": Integer default 0,
+  "Status": Enum Ordering.AttemptStatus default 'PROCESSING', "FailureCode": Enum Ordering.FailureCode, "TransactionId": String(40), "RefundId": String(40),
+  "StartedAt": DateTime, "DueAt": DateTime, "DecidedAt": DateTime, "RefundedAt": DateTime
+) index ("Status", "DueAt");
+/** Audit trail: one row per status change. */
+create or modify persistent entity Ordering.StatusChange (
+  "Sequence": Integer default 0, "FromStatus": Enum Ordering.OrderStatus, "ToStatus": Enum Ordering.OrderStatus, "ChangedAt": DateTime, "Actor": String(60)
+);
+create or modify persistent entity Ordering.LogLine (
+  "Sequence": Integer default 0, "LoggedAt": DateTime, "Level": Enum Ordering.LogLevel default 'INFO', "Tag": String(20), "Message": String(500), "IsCustomerVisible": Boolean default true
+);
+/** The right of a browser session to see an order: it placed it, looked it up or opened its tracking link. */
+create or modify persistent entity Ordering.OrderAccess ("OpenedAt": DateTime, "HasPlaced": Boolean default false);
+
+create or modify association Ordering.GuestSession_User from Ordering.GuestSession to System.User;
+create or modify association Ordering.CartLine_GuestSession from Ordering.CartLine to Ordering.GuestSession on delete cascade;
+create or modify association Ordering.CartLine_Product from Ordering.CartLine to Catalog.Product on delete cascade;
+create or modify association Ordering.OrderAccess_GuestSession from Ordering.OrderAccess to Ordering.GuestSession on delete cascade;
+create or modify association Ordering.OrderAccess_PizzaOrder from Ordering.OrderAccess to Ordering.PizzaOrder on delete cascade;
+create or modify association Ordering.OrderLine_PizzaOrder from Ordering.OrderLine to Ordering.PizzaOrder on delete cascade;
+create or modify association Ordering.OrderLinePart_OrderLine from Ordering.OrderLinePart to Ordering.OrderLine on delete cascade;
+create or modify association Ordering.PaymentAttempt_PizzaOrder from Ordering.PaymentAttempt to Ordering.PizzaOrder on delete cascade;
+create or modify association Ordering.StatusChange_PizzaOrder from Ordering.StatusChange to Ordering.PizzaOrder on delete cascade;
+create or modify association Ordering.LogLine_PizzaOrder from Ordering.LogLine to Ordering.PizzaOrder on delete cascade;
+
+/** The price of a cart or order. */
+create or modify non-persistent entity Ordering.Totals (
+  "Subtotal": Integer default 0, "Discount": Integer default 0, "CouponState": Enum Ordering.CouponState default 'NONE', "CouponCode": String(30), "CouponMessage": String(200),
+  "DeliveryFee": Integer default 0, "FeeWaiver": Enum Ordering.FeeWaiver default 'NONE', "Tax": Integer default 0, "TipPercent": Integer default 0, "Tip": Integer default 0, "Total": Integer default 0,
+  "ItemCount": Integer default 0, "MissingForMinimum": Integer default 0, "MissingForFreeDelivery": Integer default 0
+);

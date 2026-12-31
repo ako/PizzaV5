@@ -1,0 +1,184 @@
+mdl 1;
+
+-- The few things a microflow cannot do: row locks, secure random codes, reading the seed files and a clock that ticks every second.
+
+/** Locks the row of a persistent object until the end of the transaction, so that a guest and the simulator never change the same order at the same time. */
+create or modify java action Ordering.LockRow <LockedEntity> (
+  /** The committed object to lock. */
+  Target: LockedEntity
+) returns Boolean as $IsLocked
+as $$
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import com.mendix.core.Core;
+
+if (Target == null) {
+	return false;
+}
+final String table = Core.getDatabaseTableName(Target.getMetaObject());
+final long id = Target.getId().toLong();
+return Core.dataStorage().executeWithConnection(getContext(), connection -> {
+	try (PreparedStatement statement = connection.prepareStatement("SELECT id FROM \"" + table + "\" WHERE id = ? FOR UPDATE")) {
+		statement.setLong(1, id);
+		try (ResultSet rows = statement.executeQuery()) {
+			return rows.next();
+		}
+	} catch (java.sql.SQLException e) {
+		throw new com.mendix.systemwideinterfaces.MendixRuntimeException(e);
+	}
+});
+$$;
+
+/** A random hexadecimal code from a cryptographically strong source: commit hashes, tracking tokens and transaction numbers. */
+create or modify java action Ordering.RandomHex (
+  /** The number of characters. */
+  Length: Integer not null
+) returns String as $Code
+as $$
+final java.security.SecureRandom random = new java.security.SecureRandom();
+final StringBuilder code = new StringBuilder();
+for (long i = 0; i < Length; i++) {
+	code.append(Character.forDigit(random.nextInt(16), 16));
+}
+return code.toString();
+$$;
+
+/** Creates the objects of one section of a seed file in resources/seed. Associations are looked up by an attribute of the other entity. */
+create or modify java action Simulation.LoadSeed (
+  /** Name of the file in resources/seed. */
+  FileName: String not null,
+  /** Entity to create; also the name of the section. */
+  EntityType: entity <SeedEntity> not null
+) returns List of SeedEntity as $Loaded
+as $$
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import com.mendix.core.Core;
+import com.mendix.systemwideinterfaces.core.IMendixIdentifier;
+import com.mendix.systemwideinterfaces.core.IMendixObject;
+import com.mendix.thirdparty.org.json.JSONArray;
+import com.mendix.thirdparty.org.json.JSONObject;
+
+final File folder = new File(Core.getConfiguration().getResourcesPath(), "seed");
+final File file = new File(folder, new File(FileName).getName());
+final JSONArray rows = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)).getJSONArray(EntityType);
+final Map<String, IMendixIdentifier> lookups = new HashMap<>();
+final List<IMendixObject> result = new ArrayList<>();
+for (int i = 0; i < rows.length(); i++) {
+	final JSONObject row = rows.getJSONObject(i);
+	final IMendixObject target = Core.instantiate(getContext(), EntityType);
+	for (final java.util.Iterator<?> members = row.keys(); members.hasNext();) {
+		final String member = (String) members.next();
+		final Object value = row.get(member);
+		if (value instanceof JSONObject) {
+			target.setValue(getContext(), member, find((JSONObject) value, lookups));
+		} else if (value != JSONObject.NULL) {
+			target.setValue(getContext(), member, convert(target, member, value));
+		}
+	}
+	result.add(target);
+}
+return result;
+$$
+extra code $$
+private IMendixIdentifier find(final JSONObject reference, final Map<String, IMendixIdentifier> lookups) {
+	final String entity = reference.getString("entity");
+	final String value = reference.getString("value");
+	return lookups.computeIfAbsent(entity + '/' + value, key -> {
+		final List<IMendixObject> found = Core.createXPathQuery("//" + entity + "[" + reference.getString("attr") + " = $value]")
+				.setVariable("value", value).execute(getContext());
+		if (found.size() != 1) {
+			throw new IllegalStateException("The seed data refers to " + key + ", which exists " + found.size() + " times");
+		}
+		return found.get(0).getId();
+	});
+}
+
+private Object convert(final IMendixObject target, final String member, final Object value) {
+	switch (target.getMetaObject().getMetaPrimitive(member).getType()) {
+	case DateTime:
+		final String text = (String) value;
+		return java.util.Date.from(java.time.LocalDateTime.parse(text.replace(' ', 'T')).atZone(java.time.ZoneId.of("America/Los_Angeles")).toInstant());
+	case Decimal:
+		return new java.math.BigDecimal(value.toString());
+	case Integer:
+		return ((Number) value).intValue();
+	default:
+		return value;
+	}
+}
+$$;
+
+/** The last or the next moment at which it is the given hour in San Francisco, whatever the time zone of the server or the visitor. */
+create or modify java action Simulation.StoreHour (
+  /** Hour of the day, 0 - 23. */
+  Hour: Integer not null,
+  /** The next such moment; false for the last one. */
+  IsNext: Boolean not null
+) returns DateTime as $Moment
+as $$
+final java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneId.of("America/Los_Angeles"));
+java.time.LocalDate day = now.toLocalDate();
+if (day.atTime(Hour.intValue(), 0).atZone(now.getZone()).isAfter(now)) {
+	day = day.minusDays(1);
+}
+return java.util.Date.from((IsNext ? day.plusDays(1) : day).atTime(Hour.intValue(), 0).atZone(now.getZone()).toInstant());
+$$;
+
+/** Formats a moment in the time of the store. */
+create or modify java action Ordering.StoreTime (
+  /** The moment; empty gives an empty text. */
+  Moment: DateTime,
+  /** Pattern, for example HH:mm. */
+  Pattern: String not null
+) returns String as $Text
+as $$
+if (Moment == null) {
+	return "";
+}
+return java.time.format.DateTimeFormatter.ofPattern(Pattern, java.util.Locale.US).format(Moment.toInstant().atZone(java.time.ZoneId.of("America/Los_Angeles")));
+$$;
+
+/** Starts the clock of the simulated world: calls microflows one after the other at a fixed interval, each in its own transaction. Starting it again replaces the running clock. */
+create or modify java action Simulation.StartClock (
+  /** Comma separated qualified names of the microflows, without parameters. */
+  MicroflowNames: String not null,
+  /** Pause between two rounds. */
+  IntervalMilliseconds: Integer not null
+) returns Boolean as $IsStarted
+as $$
+import com.mendix.core.Core;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+synchronized (LOCK) {
+	if (clock != null) {
+		clock.shutdownNow();
+	}
+	clock = Executors.newSingleThreadScheduledExecutor(task -> {
+		final Thread thread = new Thread(task, "simulation-clock");
+		thread.setDaemon(true);
+		return thread;
+	});
+	clock.scheduleWithFixedDelay(() -> {
+		for (final String name : MicroflowNames.split(",")) {
+			try {
+				Core.microflowCall(name.trim()).execute(Core.createSystemContext());
+			} catch (final Throwable e) {
+				// The next round tries again: one failure must not stop the world.
+				Core.getLogger("Simulation").error("Simulation step " + name + " failed", e);
+			}
+		}
+	}, IntervalMilliseconds, IntervalMilliseconds, TimeUnit.MILLISECONDS);
+}
+return true;
+$$
+extra code $$
+private static final Object LOCK = new Object();
+private static java.util.concurrent.ScheduledExecutorService clock;
+$$;

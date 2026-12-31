@@ -1,0 +1,6 @@
+@media print {
+  .demo-banner, .app-header, .sidebar, .app-footer, .bottom-nav, .no-print, .toasts { display: none !important; }
+  body { background: #fff; color: #000; }
+  .print-only { display: block !important; }
+  .print-area, .print-area * { color: #000 !important; background: #fff !important; border-color: #999 !important; box-shadow: none !important; }
+}

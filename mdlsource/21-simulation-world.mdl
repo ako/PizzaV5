@@ -1,0 +1,511 @@
+mdl 1;
+
+-- Demo data, simulated customers, estimates and the clock that drives everything.
+
+/** Whether an order still moves: neither completed nor cancelled. */
+create or modify microflow Simulation.SUB_Status_IsFinal ($Status: Enum Ordering.OrderStatus) returns Boolean as $IsFinal
+folder 'Estimates'
+begin
+  return $Status = Ordering.OrderStatus.DELIVERED or $Status = Ordering.OrderStatus.PICKED_UP or $Status = Ordering.OrderStatus.CANCELLED;
+end;
+
+/** Occupied and total slots of the ovens that are online. */
+create or modify microflow Simulation.Kitchen_Load () returns Simulation.KitchenLoad as $KitchenLoad
+folder 'Estimates'
+begin
+  retrieve $Ovens from Simulation.Oven;
+  $OvenCount = count $Ovens;
+  $Online = filter $Ovens where $currentObject/"IsOnline";
+  $OnlineCount = count $Online;
+  $Slots = sum $Online by "SlotCount";
+  retrieve $Baking from Ordering.PizzaOrder where [Status = 'BAKING'];
+  $Occupied = count $Baking;
+  $KitchenLoad = create Simulation.KitchenLoad ("OvenCount" = $OvenCount, "OvensOnline" = $OnlineCount, "OccupiedSlots" = $Occupied, "SlotCount" = round($Slots), "Percent" = if $Slots = 0 then 0 else round($Occupied * 100 div $Slots));
+  return $KitchenLoad;
+end;
+
+/** The figures on the home page, computed from the orders. */
+create or modify microflow Simulation.Kpis_Calculate () returns Simulation.Kpis as $Kpis
+folder 'Estimates'
+begin
+  $DayStart = call java action Simulation.StoreHour (Hour = 0, IsNext = false);
+  retrieve $Completed from Simulation.PipelineTime where [CompletedAt >= $DayStart];
+  $Count = count $Completed;
+  $TotalSeconds = sum $Completed by "Seconds";
+  retrieve $OnDuty from Simulation.Courier where [Status != 'OFF_DUTY'];
+  $CourierCount = count $OnDuty;
+  retrieve $Couriers from Simulation.Courier;
+  $AllCouriers = count $Couriers;
+  $Load = call microflow Simulation.Kitchen_Load ();
+  $Average = call microflow Simulation.SUB_MinutesSeconds (Seconds = if $Count = 0 then 0 else floor($TotalSeconds div $Count + 0.5));
+  $Kpis = create Simulation.Kpis ("DeployedToday" = $Count, "AveragePipeline" = if $Count = 0 then '—' else $Average, "CouriersOnDuty" = $CourierCount,
+    "SlotsBusy" = $Load/"OccupiedSlots", "SlotCount" = $Load/"SlotCount", "LoadPercent" = $Load/"Percent", "CourierCount" = $AllCouriers, "IsKitchenHeavy" = $Load/"Percent" >= 85);
+  return $Kpis;
+end;
+
+/** The seconds from now until a moment; zero when it has passed. */
+create or modify microflow Simulation.SUB_SecondsUntil ($Moment: DateTime) returns Integer as $Seconds
+folder 'Estimates'
+begin
+  @caption 'Known and in the future?'
+  if $Moment = empty or $Moment <= [%CurrentDateTime%] then
+    return 0;
+  end if;
+  return round(millisecondsBetween([%CurrentDateTime%], $Moment) div 1000);
+end;
+
+/** The seconds a queued order still waits for an oven: its own preparation time, or the oven slot that comes free for its position. */
+create or modify microflow Simulation.SUB_Estimate_QueueSeconds ($PizzaOrder: Ordering.PizzaOrder, $Position: Integer) returns Integer as $Seconds
+folder 'Estimates'
+begin
+  $OwnSeconds = call microflow Simulation.SUB_SecondsUntil (Moment = $PizzaOrder/"NextStepAt");
+  $Load = call microflow Simulation.Kitchen_Load ();
+  declare $Behind Integer = $Position - ($Load/"SlotCount" - $Load/"OccupiedSlots");
+  @caption 'Free slot for this position?'
+  if $Behind <= 0 or $Load/"SlotCount" = 0 then
+    return $OwnSeconds;
+  end if;
+  declare $Rounds Integer = floor(($Behind - 1) div $Load/"SlotCount");
+  declare $Index Integer = ($Behind - 1) mod $Load/"SlotCount";
+  retrieve $NextOut from Ordering.PizzaOrder where [Status = 'BAKING'] sort by "NextStepAt" asc limit 1 offset $Index;
+  $First = head $NextOut;
+  $SlotSeconds = call microflow Simulation.SUB_SecondsUntil (Moment = if $First = empty then empty else $First/"NextStepAt");
+  return max($OwnSeconds, $SlotSeconds + round($Rounds * 90 div max(1, @Simulation.SpeedFactor)));
+end;
+
+/** The seconds from the sealed box to the front door: a free courier, the trip to the store, the hand-over and the trip to the customer. */
+create or modify microflow Simulation.SUB_Estimate_DeliverySeconds ($PizzaOrder: Ordering.PizzaOrder) returns Integer as $Seconds
+folder 'Estimates'
+begin
+  $TripSeconds = call microflow Simulation.SUB_TripSeconds (DistanceMiles = $PizzaOrder/"DistanceMiles");
+  declare $Speed Integer = max(1, @Simulation.SpeedFactor);
+  @caption 'Courier assigned?'
+  if $PizzaOrder/"CourierCode" = empty then
+    declare $CourierWait Integer = 0;
+    @caption 'Waiting for a courier now?'
+    if $PizzaOrder/"Status" = Ordering.OrderStatus.READY_FOR_DISPATCH then
+      retrieve $FirstBack from Simulation.Courier where [Status = 'RETURNING'] sort by "NextStepAt" asc first;
+      $BackIn = call microflow Simulation.SUB_SecondsUntil (Moment = if $FirstBack = empty then empty else $FirstBack/"NextStepAt");
+      set $CourierWait = $BackIn;
+    end if;
+    return $CourierWait + round((30 + 5 + $TripSeconds) div $Speed);
+  end if;
+  retrieve $Courier from Simulation.Courier where [Code = $PizzaOrder/CourierCode] first;
+  $StepSeconds = call microflow Simulation.SUB_SecondsUntil (Moment = $Courier/"NextStepAt");
+  return $StepSeconds + round(((if $Courier/"Status" = Simulation.CourierStatus.TO_STORE then 5 else 0) + $TripSeconds) div $Speed);
+end;
+
+/** Fills in how far the current stage is, in percent. */
+create or modify microflow Simulation.SUB_Estimate_Progress ($Estimate: Simulation.Estimate, $PizzaOrder: Ordering.PizzaOrder)
+folder 'Estimates'
+begin
+  declare $Percent Integer = 0;
+  @caption 'Stage with a known duration?'
+  if $PizzaOrder/"NextStepAt" != empty and $PizzaOrder/"StageStartedAt" != empty and $PizzaOrder/"NextStepAt" > $PizzaOrder/"StageStartedAt" then
+    set $Percent = min(100, max(0, round(millisecondsBetween($PizzaOrder/"StageStartedAt", [%CurrentDateTime%]) * 100 div millisecondsBetween($PizzaOrder/"StageStartedAt", $PizzaOrder/"NextStepAt"))));
+  end if;
+  declare $OnTheWay Boolean = $PizzaOrder/"Status" = Ordering.OrderStatus.OUT_FOR_DELIVERY;
+  declare $Route Integer = if $OnTheWay then $Percent else if $PizzaOrder/"Status" = Ordering.OrderStatus.DELIVERED then 100 else 0;
+  change $Estimate ("BakePercent" = if $PizzaOrder/"Status" = Ordering.OrderStatus.BAKING then $Percent else 0, "RoutePercent" = $Route, "DistanceLeft" = $PizzaOrder/"DistanceMiles" * (100 - $Route) div 100);
+end;
+
+/** How long an order still takes. Recomputed on every refresh from the planned moments of the simulation. */
+create or modify microflow Simulation.Order_Estimate ($PizzaOrder: Ordering.PizzaOrder) returns Simulation.Estimate as $Estimate
+folder 'Estimates'
+begin
+  $StageSeconds = call microflow Simulation.SUB_SecondsUntil (Moment = $PizzaOrder/"NextStepAt");
+  $Estimate = create Simulation.Estimate ("StageSecondsLeft" = $StageSeconds);
+  call microflow Simulation.SUB_Estimate_Progress (Estimate = $Estimate, PizzaOrder = $PizzaOrder);
+  declare $Speed Integer = max(1, @Simulation.SpeedFactor);
+  declare $ReadySeconds Integer = 0;
+  if $PizzaOrder/"Status" = Ordering.OrderStatus.QUEUED then
+    $Position = call microflow Simulation.Order_QueuePosition (PizzaOrder = $PizzaOrder);
+    $QueueSeconds = call microflow Simulation.SUB_Estimate_QueueSeconds (PizzaOrder = $PizzaOrder, Position = $Position);
+    change $Estimate ("QueuePosition" = $Position);
+    set $ReadySeconds = $QueueSeconds + round(120 div $Speed);
+  elsif $PizzaOrder/"Status" = Ordering.OrderStatus.BAKING then
+    set $ReadySeconds = $StageSeconds + round(30 div $Speed);
+  elsif $PizzaOrder/"Status" = Ordering.OrderStatus.QA_CHECK then
+    set $ReadySeconds = $StageSeconds;
+  end if;
+  declare $Remaining Integer = $ReadySeconds;
+  @caption 'On the way?'
+  if $PizzaOrder/"Status" = Ordering.OrderStatus.OUT_FOR_DELIVERY then
+    set $Remaining = $StageSeconds;
+  elsif $PizzaOrder/"OrderType" = Ordering.OrderType.DELIVERY then
+    $DeliverySeconds = call microflow Simulation.SUB_Estimate_DeliverySeconds (PizzaOrder = $PizzaOrder);
+    set $Remaining = $ReadySeconds + $DeliverySeconds;
+  end if;
+  change $Estimate ("ReadySeconds" = $ReadySeconds, "RemainingSeconds" = $Remaining);
+  return $Estimate;
+end;
+
+-- ---------------------------------------------------------------- simulated customers
+
+/** Adds a random product to the basket of a simulated customer. Only orderable products and available options are used. */
+create or modify microflow Simulation.SUB_Spawn_AddLine ($Basket: List of Ordering.CartLine, $IsPizza: Boolean)
+folder 'Traffic'
+begin
+  retrieve $Products from Catalog.Product where [Status = 'PUBLISHED' and IsOrderable = true() and (Kind = 'PIZZA') = $IsPizza] sort by "SortOrder" asc;
+  $ProductCount = count $Products;
+  declare $Pick Integer = floor(random() * $ProductCount);
+  $Offered = range $Products offset $Pick limit 1;
+  $Product = head $Offered;
+  $Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+  @caption 'Large pizza?'
+  if $IsPizza and $Product/"PriceLarge" != empty and random() < 0.3 then
+    change $Configuration ("Size" = Catalog.ProductSize.LARGE);
+  end if;
+  @caption 'Extra topping?'
+  if $IsPizza and random() < 0.3 then
+    retrieve $Extras from Catalog.MenuOption where [OptionGroup = 'EXTRA' and Catalog.MenuOption_Ingredient/Catalog.Ingredient/IsInStock = true()] sort by "SortOrder" asc;
+    $ExtraCount = count $Extras;
+    declare $ExtraPick Integer = floor(random() * $ExtraCount);
+    $OfferedExtras = range $Extras offset $ExtraPick limit 1;
+    $Extra = head $OfferedExtras;
+    change $Configuration ("Extras" = '|' + $Extra/"Code" + '|');
+  end if;
+  call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+  $Position = count $Basket;
+  $CartLine = create Ordering.CartLine ("SortOrder" = $Position + 1, "Quantity" = if random() < 0.25 then 2 else 1, Ordering.CartLine_Product = $Product);
+  call microflow Ordering.SUB_CartLine_Store (CartLine = $CartLine, Configuration = $Configuration);
+  add $CartLine to $Basket;
+end;
+
+/** Fills in the contact, address, tip and payment method of a simulated customer. */
+create or modify microflow Simulation.SUB_Spawn_Checkout () returns Ordering.GuestSession as $Checkout
+folder 'Traffic'
+begin
+  retrieve $Customers from Simulation.SimulatedCustomer sort by "SortOrder" asc;
+  $CustomerCount = count $Customers;
+  declare $Pick Integer = floor(random() * $CustomerCount);
+  $Chosen = range $Customers offset $Pick limit 1;
+  $Customer = head $Chosen;
+  declare $Luck Decimal = random();
+  $Checkout = create Ordering.GuestSession ("ContactName" = $Customer/"Name", "ContactEmail" = $Customer/"Email", "ContactPhone" = $Customer/"Phone",
+    "Line1" = $Customer/"Line1", "Line2" = $Customer/"Line2", "Zip" = $Customer/"Zip", "OrderType" = if random() < 0.75 then Ordering.OrderType.DELIVERY else Ordering.OrderType.PICKUP,
+    "Tip" = if random() < 0.6 then Ordering.TipOption.FIFTEEN else Ordering.TipOption.TEN,
+    "PaymentMethod" = if $Luck < 0.6 then Ordering.PaymentMethod.CARD else if $Luck < 0.8 then Ordering.PaymentMethod.APPLE_PAY else Ordering.PaymentMethod.GOOGLE_PAY,
+    "TestCard" = if $Luck < 0.4 then Ordering.TestCard.VISA_4242 else Ordering.TestCard.MASTERCARD_4444);
+  return $Checkout;
+end;
+
+/** A simulated customer places an order. It follows the same price, payment and kitchen rules as an order of a guest. */
+create or modify microflow Simulation.Order_Spawn () returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Traffic'
+begin
+  $Basket = create list of Ordering.CartLine;
+  call microflow Simulation.SUB_Spawn_AddLine (Basket = $Basket, IsPizza = true);
+  declare $More Integer = floor(random() * 4);
+  while $More > 0
+  begin
+    call microflow Simulation.SUB_Spawn_AddLine (Basket = $Basket, IsPizza = random() < 0.4);
+    set $More = $More - 1;
+  end while;
+  $Checkout = call microflow Simulation.SUB_Spawn_Checkout ();
+  $Totals = call microflow Ordering.Cart_Totals (GuestSession = $Checkout, CartLines = $Basket, OrderType = $Checkout/"OrderType");
+  @caption 'Below the delivery minimum?'
+  if $Totals/"MissingForMinimum" > 0 then
+    change $Checkout ("OrderType" = Ordering.OrderType.PICKUP);
+  end if;
+  $OrderNumber = call microflow Ordering.SUB_NextOrderNumber ();
+  $PizzaOrder = call microflow Ordering.Order_Create (GuestSession = $Checkout, CartLines = $Basket, Source = Ordering.OrderSource.SIMULATOR, OrderNumber = $OrderNumber, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+  declare $Destination String = if $PizzaOrder/"OrderType" = Ordering.OrderType.DELIVERY then $PizzaOrder/"Zip" else 'COUNTER';
+  log info node 'Simulation' 'SPAWN MX-{1} {2} {3} items={4}' with ({1} = toString($OrderNumber), {2} = getKey($PizzaOrder/"OrderType"), {3} = $Destination, {4} = toString($PizzaOrder/"ItemCount"));
+  call microflow Simulation.SUB_Event_Record (EventType = Simulation.EventType.ORDER_SPAWNED, Message = 'Spawned MX-' + toString($OrderNumber) + ' (' + getKey($PizzaOrder/"OrderType") + ', ' + $Destination + ', ' + toString($PizzaOrder/"ItemCount") + ' items)');
+  call microflow Simulation.Payment_Start (PizzaOrder = $PizzaOrder, PaymentMethod = $Checkout/"PaymentMethod", TestCard = $Checkout/"TestCard", StartedAt = [%CurrentDateTime%]);
+  return $PizzaOrder;
+end;
+
+/** Clock step: every two minutes, give or take 20 %, a simulated customer orders, unless eight of their orders are still open. */
+create or modify microflow Simulation.STEP_Traffic ()
+folder 'Clock'
+begin
+  retrieve $World from Simulation.WorldState first;
+  @caption 'Time for a new order?'
+  if $World = empty or $World/"NextSpawnAt" > [%CurrentDateTime%] then
+    return;
+  end if;
+  $NextAt = call microflow Simulation.SUB_After (Start = [%CurrentDateTime%], Seconds = 96 + random() * 48);
+  change $World ("NextSpawnAt" = $NextAt);
+  commit $World;
+  retrieve $Open from Ordering.PizzaOrder where [Source = 'SIMULATOR' and Status != 'DELIVERED' and Status != 'PICKED_UP' and Status != 'CANCELLED'];
+  $OpenCount = count $Open;
+  @caption 'Room for another?'
+  if $OpenCount < 8 then
+    call microflow Simulation.Order_Spawn ();
+  end if;
+end;
+
+/** Clock step: every ten minutes, removes simulated orders and events older than a day, and sessions of visitors who left. */
+create or modify microflow Simulation.STEP_Housekeeping ()
+folder 'Clock'
+begin
+  retrieve $World from Simulation.WorldState first;
+  @caption 'Time to clean up?'
+  if $World = empty or $World/"NextHousekeepingAt" > [%CurrentDateTime%] then
+    return;
+  end if;
+  change $World ("NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10));
+  commit $World;
+  declare $Limit DateTime = addHours([%CurrentDateTime%], -24);
+  retrieve $OldOrders from Ordering.PizzaOrder where [Source = 'SIMULATOR' and (CompletedAt < $Limit or CancelledAt < $Limit)] limit 1000;
+  $OrderCount = count $OldOrders;
+  retrieve $OldEvents from Simulation.SimulationEvent where [OccurredAt < $Limit] limit 1000;
+  $EventCount = count $OldEvents;
+  retrieve $Abandoned from Ordering.GuestSession where [not(Ordering.GuestSession_User/System.User) and LastSeenAt < $Limit] limit 1000;
+  delete $OldOrders;
+  delete $OldEvents;
+  delete $Abandoned;
+  @caption 'Anything removed?'
+  if $OrderCount + $EventCount > 0 then
+    call microflow Simulation.SUB_Event_Record (EventType = Simulation.EventType.HOUSEKEEPING, Message = 'Removed ' + toString($OrderCount) + ' orders and ' + toString($EventCount) + ' events');
+  end if;
+end;
+
+-- ---------------------------------------------------------------- demo data
+
+/** The basket of a seed order. */
+create or modify microflow Simulation.SUB_Seed_Basket ($SeedOrder: Simulation.SeedOrder, $SeedLines: List of Simulation.SeedLine) returns List of Ordering.CartLine as $Basket
+folder 'Demo data'
+begin
+  $Basket = create list of Ordering.CartLine;
+  retrieve $Products from Catalog.Product;
+  $OwnLines = filter $SeedLines by "OrderNumber" = $SeedOrder/"OrderNumber";
+  loop $SeedLine in $OwnLines
+  begin
+    $Product = find $Products by "Code" = $SeedLine/"ProductCode";
+    $Position = count $Basket;
+    $CartLine = create Ordering.CartLine ("SortOrder" = $Position + 1, "Size" = $SeedLine/"Size", "Crust" = $SeedLine/"Crust", "Sauce" = $SeedLine/"Sauce", "Cheese" = $SeedLine/"Cheese",
+      "Extras" = $SeedLine/"Extras", "Removed" = $SeedLine/"Removed", "Quantity" = $SeedLine/"Quantity", Ordering.CartLine_Product = $Product);
+    $Configuration = call microflow Ordering.SUB_CartLine_Configuration (CartLine = $CartLine, Product = $Product);
+    call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+    call microflow Ordering.SUB_CartLine_Store (CartLine = $CartLine, Configuration = $Configuration);
+    add $CartLine to $Basket;
+  end loop;
+  return $Basket;
+end;
+
+/** Moves a sealed seed order to its customer, with the moments it would have had. */
+create or modify microflow Simulation.SUB_Seed_Finish ($PizzaOrder: Ordering.PizzaOrder, $TargetStatus: Enum Ordering.OrderStatus)
+folder 'Demo data'
+begin
+  @caption 'Pickup?'
+  if $PizzaOrder/"OrderType" = Ordering.OrderType.PICKUP then
+    $PickedUpAt = call microflow Simulation.SUB_After (Start = $PizzaOrder/"ReadyAt", Seconds = 90);
+    call microflow Simulation.Order_PickUp (PizzaOrder = $PizzaOrder, PickedUpAt = $PickedUpAt);
+    return;
+  end if;
+  declare $CourierCode String = 'CU-0' + toString($PizzaOrder/"OrderNumber" mod 4 + 1);
+  retrieve $Courier from Simulation.Courier where [Code = $CourierCode] first;
+  call microflow Simulation.Courier_Assign (Courier = $Courier, PizzaOrder = $PizzaOrder, AssignedAt = $PizzaOrder/"ReadyAt");
+  $HandedOverAt = call microflow Simulation.SUB_After (Start = $PizzaOrder/"ReadyAt", Seconds = 35);
+  call microflow Simulation.Courier_HandOver (Courier = $Courier, PizzaOrder = $PizzaOrder, HandedOverAt = $HandedOverAt);
+  @caption 'Delivered?'
+  if $TargetStatus = Ordering.OrderStatus.DELIVERED then
+    call microflow Simulation.Order_Deliver (PizzaOrder = $PizzaOrder, DeliveredAt = $PizzaOrder/"NextStepAt");
+    change $Courier ("Status" = Simulation.CourierStatus.AVAILABLE, "NextStepAt" = empty, Simulation.Courier_PizzaOrder = empty);
+    commit $Courier;
+  end if;
+end;
+
+/** Cancels a paid seed order, 15 seconds after it was placed. */
+create or modify microflow Simulation.SUB_Seed_Cancel ($PizzaOrder: Ordering.PizzaOrder, $SeedOrder: Simulation.SeedOrder)
+folder 'Demo data'
+begin
+  declare $CancelledAt DateTime = addSeconds($PizzaOrder/"PlacedAt", 15);
+  declare $ByStore Boolean = $SeedOrder/"CancelledBy" = Ordering.CancelledBy.STORE;
+  call microflow Ordering.Order_Cancel (PizzaOrder = $PizzaOrder, CancelledBy = $SeedOrder/"CancelledBy", Reason = $SeedOrder/"CancelReason",
+    LogMessage = if $ByStore then 'Order cancelled by the store. Refund issued.' else 'Order rolled back by customer. Refund issued.', Actor = if $ByStore then 'store' else 'guest', CancelledAt = $CancelledAt);
+  @caption 'Internal note?'
+  if $SeedOrder/"InternalNote" != empty then
+    call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $CancelledAt, Level = Ordering.LogLevel.INFO, Tag = 'OPS', Message = $SeedOrder/"InternalNote", IsCustomerVisible = false);
+  end if;
+end;
+
+/** Walks a seed order through payment and kitchen up to its status, using the same steps as live orders but with moments in the past. */
+create or modify microflow Simulation.SUB_Seed_Advance ($PizzaOrder: Ordering.PizzaOrder, $SeedOrder: Simulation.SeedOrder)
+folder 'Demo data'
+begin
+  declare $Target Enum Ordering.OrderStatus = $SeedOrder/"Status";
+  call microflow Simulation.Payment_Start (PizzaOrder = $PizzaOrder, PaymentMethod = $SeedOrder/"PaymentMethod", TestCard = $SeedOrder/"TestCard", StartedAt = $PizzaOrder/"PlacedAt");
+  @caption 'Payment still running?'
+  if $Target = Ordering.OrderStatus.PAYMENT_PENDING then
+    return;
+  end if;
+  retrieve $Attempt from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $PizzaOrder] first;
+  retrieve $Current from Ordering.PizzaOrder where [id = $PizzaOrder] first;
+  call microflow Simulation.Payment_Decide (PizzaOrder = $Current, Attempt = $Attempt, DecidedAt = $Attempt/"DueAt");
+  @caption 'Cancelled?'
+  if $Target = Ordering.OrderStatus.CANCELLED then
+    call microflow Simulation.SUB_Seed_Cancel (PizzaOrder = $Current, SeedOrder = $SeedOrder);
+  end if;
+  @caption 'Not in the oven yet?'
+  if $Target = Ordering.OrderStatus.CANCELLED or $Target = Ordering.OrderStatus.PAYMENT_FAILED or $Target = Ordering.OrderStatus.QUEUED then
+    return;
+  end if;
+  $Oven = call microflow Simulation.SUB_Oven_FindFree ();
+  call microflow Simulation.Kitchen_StartBaking (PizzaOrder = $Current, Oven = $Oven, StartedAt = $Current/"NextStepAt");
+  @caption 'Still baking?'
+  if $Target = Ordering.OrderStatus.BAKING then
+    return;
+  end if;
+  call microflow Simulation.Kitchen_StartQualityCheck (PizzaOrder = $Current, StartedAt = $Current/"NextStepAt");
+  @caption 'Still in quality check?'
+  if $Target = Ordering.OrderStatus.QA_CHECK then
+    return;
+  end if;
+  call microflow Simulation.Kitchen_Seal (PizzaOrder = $Current, SealedAt = $Current/"NextStepAt");
+  @caption 'Left the kitchen?'
+  if $Target = Ordering.OrderStatus.DELIVERED or $Target = Ordering.OrderStatus.PICKED_UP or $Target = Ordering.OrderStatus.OUT_FOR_DELIVERY then
+    call microflow Simulation.SUB_Seed_Finish (PizzaOrder = $Current, TargetStatus = $Target);
+  end if;
+end;
+
+/** Creates one seed order in the status of the demo data. */
+create or modify microflow Simulation.SUB_Seed_Order ($SeedOrder: Simulation.SeedOrder, $SeedLines: List of Simulation.SeedLine)
+folder 'Demo data'
+begin
+  $Basket = call microflow Simulation.SUB_Seed_Basket (SeedOrder = $SeedOrder, SeedLines = $SeedLines);
+  $Checkout = create Ordering.GuestSession ("CouponCode" = $SeedOrder/"CouponCode", "OrderType" = $SeedOrder/"OrderType", "Line1" = $SeedOrder/"Line1", "Line2" = $SeedOrder/"Line2", "Zip" = $SeedOrder/"Zip", "Notes" = $SeedOrder/"Notes",
+    "ContactName" = $SeedOrder/"ContactName", "ContactEmail" = $SeedOrder/"ContactEmail", "ContactPhone" = $SeedOrder/"ContactPhone", "Tip" = $SeedOrder/"Tip");
+  $PizzaOrder = call microflow Ordering.Order_Create (GuestSession = $Checkout, CartLines = $Basket, Source = $SeedOrder/"Source", OrderNumber = $SeedOrder/"OrderNumber", CommitHash = $SeedOrder/"CommitHash",
+    PlacedAt = if $SeedOrder/"PlacedAt" != empty then $SeedOrder/"PlacedAt" else addSeconds([%CurrentDateTime%], 0 - $SeedOrder/"AgeSeconds"), IsSeed = true);
+  call microflow Simulation.SUB_Seed_Advance (PizzaOrder = $PizzaOrder, SeedOrder = $SeedOrder);
+  retrieve $Seeded from Ordering.PizzaOrder where [id = $PizzaOrder] first;
+  change $Seeded ("IsSeed" = false);
+  commit $Seeded;
+end;
+
+/** Removes all data of the shop and its visitors. */
+create or modify microflow Simulation.SUB_Reset_DeleteAll ()
+folder 'Demo data'
+begin
+  retrieve $Couriers from Simulation.Courier;
+  delete $Couriers;
+  retrieve $Ovens from Simulation.Oven;
+  delete $Ovens;
+  retrieve $Customers from Simulation.SimulatedCustomer;
+  delete $Customers;
+  retrieve $Sessions from Ordering.GuestSession;
+  delete $Sessions;
+  retrieve $Orders from Ordering.PizzaOrder;
+  delete $Orders;
+  retrieve $Zones from Ordering.DeliveryZone;
+  delete $Zones;
+  retrieve $Coupons from Ordering.Coupon;
+  delete $Coupons;
+  retrieve $Stores from Ordering.Store;
+  delete $Stores;
+  retrieve $Products from Catalog.Product;
+  delete $Products;
+  retrieve $Options from Catalog.MenuOption;
+  delete $Options;
+  retrieve $Ingredients from Catalog.Ingredient;
+  delete $Ingredients;
+  retrieve $Allergens from Catalog.Allergen;
+  delete $Allergens;
+  retrieve $Categories from Catalog.Category;
+  delete $Categories;
+end;
+
+/** Loads the store and the menu from resources/seed/menu.json. */
+create or modify microflow Simulation.SUB_Reset_LoadMenu ()
+folder 'Demo data'
+begin
+  $Stores = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Ordering.Store);
+  commit $Stores;
+  $Zones = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Ordering.DeliveryZone);
+  commit $Zones;
+  $Coupons = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Ordering.Coupon);
+  commit $Coupons;
+  $Allergens = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Catalog.Allergen);
+  commit $Allergens;
+  $Categories = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Catalog.Category);
+  commit $Categories;
+  $Ingredients = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Catalog.Ingredient);
+  commit $Ingredients;
+  $Options = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Catalog.MenuOption);
+  commit $Options;
+  $Products = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Catalog.Product);
+  commit $Products;
+  $Recipes = call java action Simulation.LoadSeed (FileName = 'menu.json', EntityType = Catalog.RecipeItem);
+  commit $Recipes;
+  call microflow Catalog.Menu_Derive ();
+end;
+
+/** Loads ovens, couriers, simulated customers and the seed orders. */
+create or modify microflow Simulation.SUB_Reset_LoadWorld ()
+folder 'Demo data'
+begin
+  $Ovens = call java action Simulation.LoadSeed (FileName = 'world.json', EntityType = Simulation.Oven);
+  commit $Ovens;
+  $Couriers = call java action Simulation.LoadSeed (FileName = 'world.json', EntityType = Simulation.Courier);
+  loop $Courier in $Couriers
+  begin
+    change $Courier ("AvailableSince" = [%CurrentDateTime%]);
+  end loop;
+  commit $Couriers;
+  $Customers = call java action Simulation.LoadSeed (FileName = 'world.json', EntityType = Simulation.SimulatedCustomer);
+  commit $Customers;
+  $SeedOrders = call java action Simulation.LoadSeed (FileName = 'orders.json', EntityType = Simulation.SeedOrder);
+  $SeedLines = call java action Simulation.LoadSeed (FileName = 'orders.json', EntityType = Simulation.SeedLine);
+  loop $SeedOrder in $SeedOrders
+  begin
+    call microflow Simulation.SUB_Seed_Order (SeedOrder = $SeedOrder, SeedLines = $SeedLines);
+  end loop;
+end;
+
+/** Restores the demo data. ResetBy is startup, scheduled or initial-seed. No screen or endpoint calls this. */
+create or modify microflow Simulation.Demo_Reset ($ResetBy: String)
+folder 'Demo data'
+begin
+  declare $StartedAt DateTime = [%CurrentDateTime%];
+  log info node 'Simulation' 'RESET start by {1}' with ({1} = $ResetBy);
+  call microflow Simulation.SUB_Reset_DeleteAll ();
+  call microflow Simulation.SUB_Reset_LoadMenu ();
+  call microflow Simulation.SUB_Reset_LoadWorld ();
+  $NextResetAt = call java action Simulation.StoreHour (Hour = 4, IsNext = true);
+  $FirstSpawnAt = call microflow Simulation.SUB_After (Start = [%CurrentDateTime%], Seconds = 96 + random() * 48);
+  retrieve $Existing from Simulation.WorldState first;
+  declare $IsNew Boolean = $Existing = empty;
+  if $IsNew then
+    $New = create Simulation.WorldState ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10));
+    commit $New;
+  else
+    change $Existing ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10));
+    commit $Existing;
+  end if;
+  call microflow Simulation.SUB_Event_Record (EventType = Simulation.EventType.RESET, Message = 'Demo data reset by ' + $ResetBy);
+  retrieve $Orders from Ordering.PizzaOrder;
+  $OrderCount = count $Orders;
+  log info node 'Simulation' 'RESET end orders={1} duration={2}s' with ({1} = toString($OrderCount), {2} = toString(round(millisecondsBetween($StartedAt, [%CurrentDateTime%]) div 1000)));
+end;
+
+/** Clock step: restores the demo data every day at 04:00 store time. */
+create or modify microflow Simulation.STEP_DailyReset ()
+folder 'Clock'
+begin
+  retrieve $World from Simulation.WorldState first;
+  @caption 'Four in the morning?'
+  if $World != empty and $World/"NextResetAt" <= [%CurrentDateTime%] then
+    call microflow Simulation.Demo_Reset (ResetBy = 'scheduled');
+  end if;
+end;
+
+/** After startup: fills an empty database, resets the demo when configured, and starts the clock. */
+create or modify microflow Simulation.App_Start () returns Boolean as $IsStarted
+folder 'Clock'
+begin
+  retrieve $World from Simulation.WorldState first;
+  @caption 'Empty database?'
+  if $World = empty then
+    call microflow Simulation.Demo_Reset (ResetBy = 'initial-seed');
+  elsif @Simulation.ResetOnStartup then
+    call microflow Simulation.Demo_Reset (ResetBy = 'startup');
+  else
+    call microflow Catalog.Menu_Derive ();
+  end if;
+  call java action Simulation.StartClock (MicroflowNames = 'Simulation.STEP_Payments,Simulation.STEP_Kitchen,Simulation.STEP_Couriers,Simulation.STEP_Pickups,Simulation.STEP_Traffic,Simulation.STEP_Housekeeping,Simulation.STEP_DailyReset', IntervalMilliseconds = 1000);
+  return true;
+end;

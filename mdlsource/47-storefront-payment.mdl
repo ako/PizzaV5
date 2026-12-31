@@ -1,0 +1,170 @@
+mdl 1;
+
+-- Payment sheet (SCR-07), and the texts of orders that all order screens share.
+
+/** The order with this number, if this browser session may see it. */
+create or modify microflow Storefront.SUB_Order_Find ($OrderNumber: Integer) returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Orders'
+begin
+  $GuestSession = call microflow Ordering.Session_Get ();
+  $PizzaOrder = call microflow Ordering.Session_FindOrder (GuestSession = $GuestSession, OrderNumber = $OrderNumber);
+  return $PizzaOrder;
+end;
+
+/** The customer-visible log of an order, oldest line first. Limit 0 means all lines; otherwise the last ones. */
+create or modify microflow Storefront.DS_OrderLog ($OrderNumber: Integer, $Limit: Integer) returns List of Storefront.LogView as $Views
+folder 'Orders'
+begin
+  $Views = create list of Storefront.LogView;
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderNumber);
+  @caption 'Access?'
+  if $PizzaOrder = empty then
+    return $Views;
+  end if;
+  retrieve $LogLines from Ordering.LogLine where [Ordering.LogLine_PizzaOrder = $PizzaOrder and IsCustomerVisible = true() and Level != 'DEBUG'] sort by "Sequence" asc;
+  $LineCount = count $LogLines;
+  $Shown = range $LogLines offset (if $Limit > 0 then max(0, $LineCount - $Limit) else 0);
+  loop $LogLine in $Shown
+  begin
+    $TimeText = call java action Ordering.StoreTime (Moment = $LogLine/"LoggedAt", Pattern = 'HH:mm:ss');
+    declare $Tag String = $LogLine/"Tag";
+    $LogView = create Storefront.LogView ("TimeText" = '[' + $TimeText + ']', "Tag" = '[' + $Tag + ']', "Message" = $LogLine/"Message",
+      "TagClass" = if $LogLine/"Level" = Ordering.LogLevel.ERROR then 'tag-error' else if $LogLine/"Level" = Ordering.LogLevel.SUCCESS then 'tag-success' else if $LogLine/"Level" = Ordering.LogLevel.WARN then 'tag-warn'
+        else if $Tag = 'KITCHEN' or $Tag = 'OVEN' then 'tag-orange' else if $Tag = 'QA' then 'tag-qa' else 'tag-info');
+    add $LogView to $Views;
+  end loop;
+  return $Views;
+end;
+
+/** The three attempt lights of the payment sheet. */
+create or modify microflow Storefront.SUB_Attempts_Html ($Attempts: List of Ordering.PaymentAttempt) returns String as $Html
+folder 'Payment'
+begin
+  $Lights = reduce $Attempts from '' as String using $currentResult + '<i class="' + (if $currentObject/"Status" = Ordering.AttemptStatus.FAILED then 'f' else if $currentObject/"Status" = Ordering.AttemptStatus.PROCESSING then 'r' else 's') + '"></i>';
+  $AttemptCount = count $Attempts;
+  return $Lights + (if $AttemptCount < 3 then '<i></i>' else '') + (if $AttemptCount < 2 then '<i></i>' else '');
+end;
+
+/** Fills the payment sheet from the order: processing, failed, rolled back, or paid. */
+create or modify microflow Storefront.SUB_Payment_Fill ($PaymentView: Storefront.PaymentView, $PizzaOrder: Ordering.PizzaOrder)
+folder 'Payment'
+begin
+  retrieve $Attempts from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $PizzaOrder] sort by "AttemptNumber" asc;
+  $AttemptCount = count $Attempts;
+  $Latest = find $Attempts by "AttemptNumber" = $AttemptCount;
+  $Html = call microflow Storefront.SUB_Attempts_Html (Attempts = $Attempts);
+  $Total = call microflow Catalog.SUB_Money (Cents = $PizzaOrder/"Total");
+  declare $Mode String = if $PizzaOrder/"Status" = Ordering.OrderStatus.PAYMENT_PENDING then 'processing' else if $PizzaOrder/"Status" = Ordering.OrderStatus.PAYMENT_FAILED then 'failed' else if $PizzaOrder/"Status" = Ordering.OrderStatus.CANCELLED then 'rolledback' else 'paid';
+  declare $Duration Integer = round(millisecondsBetween($Latest/"StartedAt", $Latest/"DueAt"));
+  declare $Failure String = if $Latest/"FailureCode" = empty then '' else getCaption($Latest/"FailureCode");
+  @caption 'New attempt? Its progress bar starts'
+  if $PaymentView/"AttemptNumber" != $AttemptCount then
+    change $PaymentView ("AttemptNumber" = $AttemptCount, "ProgressHtml" = '<i class="run" style="animation-duration:' + toString($Duration) + 'ms;animation-delay:-' + toString(min($Duration, max(0, round(millisecondsBetween($Latest/"StartedAt", [%CurrentDateTime%]))))) + 'ms"></i>');
+  end if;
+  change $PaymentView ("Mode" = $Mode, "Heading" = 'PAYMENT_PROTOCOL · MX-' + toString($PizzaOrder/"OrderNumber") + ' · #' + $PizzaOrder/"CommitHash", "TotalText" = $Total, "MethodText" = $Latest/"Label", "AttemptsHtml" = $Html,
+    "AttemptLabel" = 'Payment attempt ' + toString($AttemptCount) + ' of 3',
+    "Icon" = if $Mode = 'failed' then 'error' else if $Mode = 'rolledback' then 'undo' else 'sync', "IconClass" = if $Mode = 'failed' or $Mode = 'rolledback' then 'c-error' else 'c-primary',
+    "Title" = if $Mode = 'failed' then 'ERROR 402 // PAYMENT_FAILED' else if $Mode = 'rolledback' then 'ROLLED_BACK // Order rolled back' else if $Mode = 'paid' then 'Payment confirmed' else 'Processing payment…',
+    "AttemptText" = if $Mode = 'failed' then 'Attempt ' + toString($AttemptCount) + ' of 3 failed · ' + toString(3 - $AttemptCount) + ' attempt' + (if $AttemptCount = 2 then '' else 's') + ' left · same total ' + $Total else 'Attempt ' + toString($AttemptCount) + ' of 3 · do not close this window',
+    "FailureText" = $Failure + '. Attempt ' + toString($AttemptCount) + ' of 3 failed. Choose a payment method and retry, or cancel the order. Your manifest is unchanged.');
+end;
+
+/** The payment sheet of the order on the screen. */
+create or modify microflow Storefront.DS_Payment ($Ui: Storefront.Ui) returns Storefront.PaymentView as $PaymentView
+folder 'Payment'
+begin
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $Ui/"OrderNumber");
+  @caption 'Access?'
+  if $PizzaOrder = empty then
+    return empty;
+  end if;
+  retrieve $Latest from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $PizzaOrder] sort by "AttemptNumber" desc first;
+  $PaymentView = create Storefront.PaymentView ("OrderNumber" = $PizzaOrder/"OrderNumber", "PaymentMethod" = $Latest/"Method", "TestCard" = $Latest/"TestCard");
+  call microflow Storefront.SUB_Payment_Fill (PaymentView = $PaymentView, PizzaOrder = $PizzaOrder);
+  return $PaymentView;
+end;
+
+/** Asks every second whether the payment is decided. Once paid, the next tick opens the confirmation. */
+create or modify microflow Storefront.ACT_Payment_Poll ($PaymentView: Storefront.PaymentView)
+folder 'Payment'
+begin
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $PaymentView/"OrderNumber");
+  @caption 'Removed by a reset?'
+  if $PizzaOrder = empty then
+    show page Storefront.Lookup;
+    return;
+  end if;
+  @caption 'Paid and shown?'
+  if $PaymentView/"Mode" = 'paid' then
+    show page Storefront.Confirmation (Number = toString($PizzaOrder/"OrderNumber"));
+    return;
+  end if;
+  declare $Before String = $PaymentView/"Mode";
+  call microflow Storefront.SUB_Payment_Fill (PaymentView = $PaymentView, PizzaOrder = $PizzaOrder);
+  @caption 'Decided?'
+  if $PaymentView/"Mode" != $Before then
+    change $PaymentView ("Mode" = $PaymentView/"Mode") refresh;
+  end if;
+end;
+
+/** The tick of the payment sheet. A tick that fails is simply repeated a second later. */
+create or modify nanoflow Storefront.NF_Payment_Poll ($PaymentView: Storefront.PaymentView)
+folder 'Payment'
+begin
+  call microflow Storefront.ACT_Payment_Poll (PaymentView = $PaymentView) on error without rollback begin
+    log debug node 'Storefront' 'Payment status not available, trying again.';
+  end error;
+end;
+
+/** Chooses another method or test card for the retry. */
+create or modify nanoflow Storefront.NF_Payment_Choose ($PaymentView: Storefront.PaymentView, $Choice: String)
+folder 'Payment'
+begin
+  declare $IsWallet Boolean = $Choice = 'APPLE_PAY' or $Choice = 'GOOGLE_PAY';
+  change $PaymentView ("PaymentMethod" = if $Choice = 'APPLE_PAY' then Ordering.PaymentMethod.APPLE_PAY else if $Choice = 'GOOGLE_PAY' then Ordering.PaymentMethod.GOOGLE_PAY else Ordering.PaymentMethod.CARD,
+    "TestCard" = if $IsWallet then empty else if $Choice = 'MASTERCARD_4444' then Ordering.TestCard.MASTERCARD_4444 else if $Choice = 'VISA_0002' then Ordering.TestCard.VISA_0002
+      else if $Choice = 'VISA_9995' then Ordering.TestCard.VISA_9995 else if $Choice = 'AMEX_0005' then Ordering.TestCard.AMEX_0005 else Ordering.TestCard.VISA_4242) refresh;
+end;
+
+/** Retry payment: starts the next attempt. Only one attempt runs at a time, also when the order is open in two tabs. */
+create or modify microflow Storefront.ACT_Payment_Retry ($Ui: Storefront.Ui, $PaymentView: Storefront.PaymentView)
+folder 'Payment'
+begin
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $PaymentView/"OrderNumber");
+  @caption 'Still there?'
+  if $PizzaOrder = empty then
+    show page Storefront.Lookup;
+    return;
+  end if;
+  $IsStarted = call microflow Simulation.Payment_Start (PizzaOrder = $PizzaOrder, PaymentMethod = $PaymentView/"PaymentMethod", TestCard = $PaymentView/"TestCard", StartedAt = [%CurrentDateTime%]);
+  $Current = call microflow Storefront.SUB_Order_Find (OrderNumber = $PaymentView/"OrderNumber");
+  @caption 'Started?'
+  if not($IsStarted) then
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.WARN, Text = if $Current/"Status" = Ordering.OrderStatus.PAYMENT_PENDING then 'A payment for this order is already being processed.' else 'This order can no longer be paid.', Link = empty, LinkText = empty);
+    change $Ui ("Dialog" = '') refresh;
+  end if;
+  call microflow Storefront.SUB_Payment_Fill (PaymentView = $PaymentView, PizzaOrder = $Current);
+  change $PaymentView ("OrderNumber" = $PaymentView/"OrderNumber") refresh;
+end;
+
+/** Cancel order in the payment sheet: rolls the unpaid order back and returns to the cart, which is unchanged. */
+create or modify microflow Storefront.ACT_Payment_Cancel ($Ui: Storefront.Ui, $PaymentView: Storefront.PaymentView)
+folder 'Payment'
+begin
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $PaymentView/"OrderNumber");
+  @caption 'Still there?'
+  if $PizzaOrder = empty then
+    show page Storefront.Lookup;
+    return;
+  end if;
+  $IsCancelled = call microflow Ordering.Order_CancelByGuest (PizzaOrder = $PizzaOrder);
+  @caption 'Cancelled?'
+  if not($IsCancelled) then
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.WARN, Text = 'This order can no longer be cancelled here.', Link = empty, LinkText = empty);
+    change $Ui ("Dialog" = '') refresh;
+    return;
+  end if;
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  call microflow Storefront.SUB_Toast_ForNextScreen (GuestSession = $GuestSession, Kind = Ordering.ToastKind.INFO, Text = 'Order MX-' + toString($PizzaOrder/"OrderNumber") + ' cancelled. Nothing was charged.', Link = empty);
+  show page Storefront.Cart;
+end;

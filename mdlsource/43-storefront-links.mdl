@@ -1,0 +1,45 @@
+mdl 1;
+
+-- Links to pages with a value in their address. A page action cannot pass a text, a nanoflow can.
+
+/** Opens the menu on a category: pizzas, sides, drinks or desserts. */
+create or modify nanoflow Storefront.NF_Go_Menu ($Category: String)
+folder 'Links'
+begin
+  show page Storefront.Menu (Category = $Category);
+end;
+
+/** Opens a cart line in the configurator. */
+create or modify nanoflow Storefront.NF_Go_EditLine ($Line: Integer)
+folder 'Links'
+begin
+  show page Storefront.EditLine (Line = toString($Line));
+end;
+
+/** Opens the tracking page of an order. */
+create or modify nanoflow Storefront.NF_Go_Order ($Number: String)
+folder 'Links'
+begin
+  show page Storefront.Order (Number = $Number);
+end;
+
+/** Opens the receipt of an order. */
+create or modify nanoflow Storefront.NF_Go_Receipt ($Number: String)
+folder 'Links'
+begin
+  show page Storefront.Receipt (Number = $Number);
+end;
+
+/** Opens the tracking page of an order by its bare number. */
+create or modify nanoflow Storefront.NF_Go_OrderNumber ($OrderNumber: Integer)
+folder 'Links'
+begin
+  show page Storefront.Order (Number = 'MX-' + toString($OrderNumber));
+end;
+
+/** Opens the receipt of an order by its bare number. */
+create or modify nanoflow Storefront.NF_Go_ReceiptNumber ($OrderNumber: Integer)
+folder 'Links'
+begin
+  show page Storefront.Receipt (Number = 'MX-' + toString($OrderNumber));
+end;

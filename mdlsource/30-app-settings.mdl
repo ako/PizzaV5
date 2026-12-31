@@ -1,0 +1,5 @@
+mdl 1;
+
+-- App-wide settings: start-up, optimistic locking and time zone of the store.
+
+alter settings runtime (AfterStartupMicroflow: 'Simulation.App_Start', EnableDataStorageOptimisticLocking: true, DefaultTimeZoneCode: 'America/Los_Angeles');

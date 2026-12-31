@@ -1,0 +1,10 @@
+mdl 1;
+
+-- Start page, title and not-found page of the web app. The app draws its own navigation, so the profile has no menu.
+
+create or modify navigation Responsive
+  app title 'Git Pizza MxDev'
+  home page Storefront.Home
+  not found page Storefront.NotFound
+{
+};

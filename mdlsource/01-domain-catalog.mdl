@@ -1,0 +1,80 @@
+mdl 1;
+
+-- The menu: what can be ordered, in which configurations and at which price.
+-- Money is stored in whole cents everywhere in the app.
+
+create module Catalog;
+create or modify module role Catalog.Guest description 'Reads the published menu through microflows';
+
+create or modify enumeration Catalog.ProductKind ("PIZZA" 'Pizza', "SIDE" 'Side', "DRINK" 'Drink', "DESSERT" 'Dessert');
+create or modify enumeration Catalog.ProductStatus ("DRAFT" 'Draft', "PUBLISHED" 'Published', "ARCHIVED" 'Archived');
+create or modify enumeration Catalog.ProductSize ("SMALL" 'Small 10"', "MEDIUM" 'Medium 12"', "LARGE" 'Large 14"', "REGULAR" 'Regular');
+create or modify enumeration Catalog.SpiceLevel ("NONE" 'None', "MILD" 'Mild', "MEDIUM" 'Medium', "HOT" 'Hot');
+create or modify enumeration Catalog.OptionGroup ("CRUST" 'Crust', "SAUCE" 'Sauce', "CHEESE" 'Cheese', "EXTRA" 'Extra');
+create or modify enumeration Catalog.PriceClass ("FLAT" 'Flat surcharge', "STANDARD" 'Standard extra', "PREMIUM" 'Premium extra');
+
+/** A menu category, shown as a file tab. */
+create or modify persistent entity Catalog.Category (
+  "Code": String(20) not null, "FileName": String(40), "Name": String(60), "Icon": String(40), "SortOrder": Integer default 0
+) index ("Code");
+
+/** The 14 allergens the kitchen declares. */
+create or modify persistent entity Catalog.Allergen ("Code": String(20) not null, "Name": String(60), "SortOrder": Integer default 0);
+
+/** An ingredient with its allergens (comma separated codes) and stock state. */
+create or modify persistent entity Catalog.Ingredient (
+  "Code": String(40) not null, "Name": String(80), "Allergens": String(200),
+  "IsVegetarian": Boolean default false, "IsVegan": Boolean default false, "IsInStock": Boolean default true
+) index ("Code");
+
+/** A crust, sauce, cheese or extra that can be chosen for a pizza.
+    IngredientCode repeats the code of the associated ingredient, so that a configuration is computed without a query per option. */
+create or modify persistent entity Catalog.MenuOption (
+  "Code": String(10) not null, "ModuleKey": String(40), "Name": String(80), "OptionGroup": Enum Catalog.OptionGroup,
+  "Description": String(200), "VersionTag": String(30), "PriceClass": Enum Catalog.PriceClass,
+  "PriceSmall": Integer default 0, "PriceMedium": Integer default 0, "PriceLarge": Integer default 0, "IngredientCode": String(40),
+  "ForSmall": Boolean default true, "ForMedium": Boolean default true, "ForLarge": Boolean default true, "SortOrder": Integer default 0
+) index ("Code");
+
+/** A product on the menu. A size without a price is not offered.
+    The Default* attributes describe the default configuration; they are derived from the recipe when the menu is loaded. */
+create or modify persistent entity Catalog.Product (
+  "Code": String(10) not null, "Name": String(80), "RealName": String(80), "ModuleKey": String(60), "VersionTag": String(20),
+  "Kind": Enum Catalog.ProductKind, "Status": Enum Catalog.ProductStatus default 'PUBLISHED', "SortOrder": Integer default 0,
+  "IsFeatured": Boolean default false, "IsSoldOut": Boolean default false,
+  "ShortDescription": String(200), "Description": String(1000), "Serving": String(80), "Caffeine": String(20),
+  "ImageFile": String(100), "ImageAlt": String(200), "Spice": Enum Catalog.SpiceLevel default 'NONE', "Badges": String(100),
+  "PriceSmall": Integer, "PriceMedium": Integer, "PriceLarge": Integer, "PriceRegular": Integer,
+  "KcalSmall": Integer, "KcalMedium": Integer, "KcalLarge": Integer, "KcalRegular": Integer,
+  "IsCrustSelectable": Boolean default false, "MaxExtras": Integer default 0, "SlicesOverride": Integer default 0,
+  "CrustCode": String(10), "SauceCode": String(10), "CheeseCode": String(10),
+  "Allergens": String(200), "IsVegetarian": Boolean default false, "IsVegan": Boolean default false,
+  "DefaultSize": Enum Catalog.ProductSize, "DefaultPrice": Integer default 0, "DefaultRemoved": String(200),
+  "DefaultCode": String(unlimited), "DefaultBadges": String(1000), "SearchText": String(1000), "IsOrderable": Boolean default true,
+  "PriceText": String(30), "PriceDetail": String(100), "FileName": String(80), "ModulePath": String(100), "Subtitle": String(200), "ServingText": String(100),
+  "KcalText": String(60), "DietText": String(30), "SpiceText": String(30), "AllergensHtml": String(2000), "AddLabel": String(150), "MissingNames": String(200)
+) index ("Code") index ("Status", "SortOrder");
+
+/** One ingredient of a pizza recipe, on top of its crust, sauce and cheese. */
+create or modify persistent entity Catalog.RecipeItem ("IngredientCode": String(40), "SortOrder": Integer default 0, "IsRemovable": Boolean default true, "IsFinishing": Boolean default false);
+
+create or modify association Catalog.Product_Category from Catalog.Product to Catalog.Category on delete restrict;
+create or modify association Catalog.MenuOption_Ingredient from Catalog.MenuOption to Catalog.Ingredient on delete restrict;
+create or modify association Catalog.RecipeItem_Product from Catalog.RecipeItem to Catalog.Product on delete cascade;
+create or modify association Catalog.RecipeItem_Ingredient from Catalog.RecipeItem to Catalog.Ingredient on delete restrict;
+
+/** A configured product, by code. Extras and Removed are '|'-delimited, e.g. '|EX-09|EX-21|'.
+    Two lines with the same ConfigKey are the same thing to the kitchen and are merged in the cart. */
+create or modify non-persistent entity Catalog.Configuration (
+  "ProductCode": String(10), "Size": Enum Catalog.ProductSize, "Crust": String(10), "Sauce": String(10), "Cheese": String(10),
+  "Extras": String(200) default '|', "Removed": String(400) default '|', "ConfigKey": String(1000),
+  "UnitPrice": Integer default 0, "BasePrice": Integer default 0, "ExtraCount": Integer default 0, "Kcal": Integer default 0,
+  "Allergens": String(300), "AllergenText": String(500), "IsVegetarian": Boolean default false, "IsVegan": Boolean default false,
+  "IsAvailable": Boolean default true, "Summary": String(1000), "SizeLabel": String(40), "CodeHtml": String(unlimited), "BadgesHtml": String(2000)
+);
+/** One priced part of a configuration: a crust, sauce, cheese, extra or removed ingredient. */
+create or modify non-persistent entity Catalog.ConfigurationPart (
+  "PartKind": String(10), "Code": String(40), "Name": String(80), "IsDefault": Boolean default false, "Price": Integer default 0
+);
+create or modify association Catalog.Configuration_Product from Catalog.Configuration to Catalog.Product;
+create or modify association Catalog.ConfigurationPart_Configuration from Catalog.ConfigurationPart to Catalog.Configuration;

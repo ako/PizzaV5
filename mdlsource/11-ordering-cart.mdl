@@ -1,0 +1,260 @@
+mdl 1;
+
+-- Guest sessions, the cart and its price.
+
+/** The guest session of the current browser session; a new one on the first visit. */
+create or modify microflow Ordering.Session_Get () returns Ordering.GuestSession as $GuestSession
+folder 'Session'
+begin
+  retrieve $Existing from Ordering.GuestSession where [Ordering.GuestSession_User = '[%CurrentUser%]'] first;
+  @caption 'Known session?'
+  if $Existing != empty then
+    return $Existing;
+  end if;
+  retrieve $User from System.User where [id = '[%CurrentUser%]'] first;
+  call java action Ordering.LockRow (Target = $User);
+  retrieve $JustMade from Ordering.GuestSession where [Ordering.GuestSession_User = '[%CurrentUser%]'] first;
+  @caption 'Made by a parallel request?'
+  if $JustMade != empty then
+    return $JustMade;
+  end if;
+  $GuestSession = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], Ordering.GuestSession_User = $User);
+  commit $GuestSession;
+  return $GuestSession;
+end;
+
+/** The guest session for a change: other requests of this guest that change it wait until this one is done, so that quick clicks never overwrite each other. */
+create or modify microflow Ordering.Session_GetForUpdate () returns Ordering.GuestSession as $GuestSession
+folder 'Session'
+begin
+  $Current = call microflow Ordering.Session_Get ();
+  call java action Ordering.LockRow (Target = $Current);
+  retrieve $GuestSession from Ordering.GuestSession where [Ordering.GuestSession_User = '[%CurrentUser%]'] first;
+  return $GuestSession;
+end;
+
+/** The store and its price rules. */
+create or modify microflow Ordering.Store_Get () returns Ordering.Store as $Store
+folder 'Session'
+begin
+  retrieve $Store from Ordering.Store first;
+  return $Store;
+end;
+
+/** The configuration stored in a cart line. */
+create or modify microflow Ordering.SUB_CartLine_Configuration ($CartLine: Ordering.CartLine, $Product: Catalog.Product) returns Catalog.Configuration as $Configuration
+folder 'Cart'
+begin
+  $Configuration = create Catalog.Configuration ("ProductCode" = $Product/"Code", "Size" = $CartLine/"Size", "Crust" = $CartLine/"Crust", "Sauce" = $CartLine/"Sauce", "Cheese" = $CartLine/"Cheese",
+    "Extras" = $CartLine/"Extras", "Removed" = $CartLine/"Removed", Catalog.Configuration_Product = $Product);
+  return $Configuration;
+end;
+
+/** Copies a completed configuration into a cart line. */
+create or modify microflow Ordering.SUB_CartLine_Store ($CartLine: Ordering.CartLine, $Configuration: Catalog.Configuration)
+folder 'Cart'
+begin
+  change $CartLine ("Size" = $Configuration/"Size", "Crust" = $Configuration/"Crust", "Sauce" = $Configuration/"Sauce", "Cheese" = $Configuration/"Cheese",
+    "Extras" = $Configuration/"Extras", "Removed" = $Configuration/"Removed", "ConfigKey" = $Configuration/"ConfigKey",
+    "UnitPrice" = $Configuration/"UnitPrice", "SizeLabel" = $Configuration/"SizeLabel", "Summary" = $Configuration/"Summary", "IsAvailable" = $Configuration/"IsAvailable");
+end;
+
+/** The lines of a cart, with price and availability as on the current menu. Reads only: several panels of a screen ask for it at once. */
+create or modify microflow Ordering.Cart_Lines ($GuestSession: Ordering.GuestSession) returns List of Ordering.CartLine as $CartLines
+folder 'Cart'
+begin
+  retrieve $CartLines from Ordering.CartLine where [Ordering.CartLine_GuestSession = $GuestSession] sort by "SortOrder" asc;
+  loop $CartLine in $CartLines
+  begin
+    retrieve $Product from $CartLine/Ordering.CartLine_Product;
+    $Configuration = call microflow Ordering.SUB_CartLine_Configuration (CartLine = $CartLine, Product = $Product);
+    call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+    call microflow Ordering.SUB_CartLine_Store (CartLine = $CartLine, Configuration = $Configuration);
+  end loop;
+  return $CartLines;
+end;
+
+/** The number of items in the cart: the sum of the quantities. */
+create or modify microflow Ordering.Cart_ItemCount ($GuestSession: Ordering.GuestSession) returns Integer as $ItemCount
+folder 'Cart'
+begin
+  retrieve $CartLines from Ordering.CartLine where [Ordering.CartLine_GuestSession = $GuestSession];
+  $Quantity = sum $CartLines by "Quantity";
+  return round($Quantity);
+end;
+
+/** Puts a completed configuration in the cart. An equal configuration is merged with its line, up to the maximum per line.
+    When a line is edited, pass it as EditedLine: it takes over the new configuration. */
+create or modify microflow Ordering.Cart_Add ($GuestSession: Ordering.GuestSession, $Configuration: Catalog.Configuration, $Quantity: Integer, $EditedLine: Ordering.CartLine)
+returns Enum Ordering.CartOutcome as $Outcome
+folder 'Cart'
+begin
+  call java action Ordering.LockRow (Target = $GuestSession);
+  $Store = call microflow Ordering.Store_Get ();
+  @caption 'Can the kitchen make it?'
+  if not($Configuration/"IsAvailable") then
+    return Ordering.CartOutcome.UNAVAILABLE;
+  end if;
+  retrieve $CartLines from Ordering.CartLine where [Ordering.CartLine_GuestSession = $GuestSession] sort by "SortOrder" asc;
+  $InCart = sum $CartLines by "Quantity";
+  declare $Replaced Integer = if $EditedLine = empty then 0 else $EditedLine/"Quantity";
+  $SameLine = find $CartLines where $currentObject/"ConfigKey" = $Configuration/"ConfigKey" and ($EditedLine = empty or $currentObject != $EditedLine);
+  declare $Merged Integer = $Quantity + (if $SameLine = empty then 0 else $SameLine/"Quantity");
+  declare $NewQuantity Integer = min($Merged, $Store/"MaxPerLine");
+  declare $NewTotal Integer = round($InCart) - $Replaced - (if $SameLine = empty then 0 else $SameLine/"Quantity") + $NewQuantity;
+  @caption 'Room in the cart?'
+  if $NewTotal > $Store/"MaxItems" then
+    return Ordering.CartOutcome.CART_FULL;
+  end if;
+  @caption 'Same configuration in the cart?'
+  if $SameLine != empty then
+    change $SameLine ("Quantity" = $NewQuantity);
+    commit $SameLine;
+    @caption 'Edited line merged?'
+    if $EditedLine != empty then
+      delete $EditedLine;
+    end if;
+  elsif $EditedLine != empty then
+    call microflow Ordering.SUB_CartLine_Store (CartLine = $EditedLine, Configuration = $Configuration);
+    change $EditedLine ("Quantity" = $NewQuantity);
+    commit $EditedLine;
+  else
+    $LastPosition = maximum $CartLines by "SortOrder";
+    retrieve $Product from $Configuration/Catalog.Configuration_Product;
+    $NewLine = create Ordering.CartLine ("SortOrder" = if $CartLines = empty then 1 else round($LastPosition) + 1, "Quantity" = $NewQuantity, Ordering.CartLine_GuestSession = $GuestSession, Ordering.CartLine_Product = $Product);
+    call microflow Ordering.SUB_CartLine_Store (CartLine = $NewLine, Configuration = $Configuration);
+    commit $NewLine;
+  end if;
+  return if $Merged > $NewQuantity then Ordering.CartOutcome.LINE_FULL else Ordering.CartOutcome.DONE;
+end;
+
+/** Changes the quantity of a line by one step, between 1 and the maximum. */
+create or modify microflow Ordering.Cart_ChangeQuantity ($GuestSession: Ordering.GuestSession, $CartLine: Ordering.CartLine, $Step: Integer) returns Enum Ordering.CartOutcome as $Outcome
+folder 'Cart'
+begin
+  call java action Ordering.LockRow (Target = $GuestSession);
+  $Store = call microflow Ordering.Store_Get ();
+  $InCart = call microflow Ordering.Cart_ItemCount (GuestSession = $GuestSession);
+  declare $NewQuantity Integer = $CartLine/"Quantity" + $Step;
+  @caption 'Over the line maximum?'
+  if $NewQuantity > $Store/"MaxPerLine" then
+    return Ordering.CartOutcome.LINE_FULL;
+  end if;
+  @caption 'Over the cart maximum?'
+  if $InCart + $Step > $Store/"MaxItems" then
+    return Ordering.CartOutcome.CART_FULL;
+  end if;
+  change $CartLine ("Quantity" = max(1, $NewQuantity));
+  commit $CartLine;
+  return Ordering.CartOutcome.DONE;
+end;
+
+/** Removes a line; the coupon goes with the last line. */
+create or modify microflow Ordering.Cart_RemoveLine ($GuestSession: Ordering.GuestSession, $CartLine: Ordering.CartLine)
+folder 'Cart'
+begin
+  delete $CartLine;
+  $Left = call microflow Ordering.Cart_ItemCount (GuestSession = $GuestSession);
+  @caption 'Cart empty now?'
+  if $Left = 0 then
+    change $GuestSession ("CouponCode" = empty);
+    commit $GuestSession;
+  end if;
+end;
+
+/** Empties the cart: all lines and the coupon. */
+create or modify microflow Ordering.Cart_Clear ($GuestSession: Ordering.GuestSession)
+folder 'Cart'
+begin
+  retrieve $CartLines from Ordering.CartLine where [Ordering.CartLine_GuestSession = $GuestSession];
+  delete $CartLines;
+  change $GuestSession ("CouponCode" = empty);
+  commit $GuestSession;
+end;
+
+/** A percentage of an amount in cents, rounded half up. The percentage is given in thousandths: 8.625 % is 8625. */
+create or modify microflow Ordering.SUB_Percentage ($Cents: Integer, $Thousandths: Integer) returns Integer as $Result
+folder 'Pricing'
+begin
+  return floor(($Cents * $Thousandths + 50000) div 100000);
+end;
+
+/** Checks a coupon against a cart and puts the result in the totals. The first failing check decides the message. */
+create or modify microflow Ordering.SUB_Totals_ApplyCoupon ($Totals: Ordering.Totals, $CouponCode: String, $OrderType: Enum Ordering.OrderType)
+folder 'Pricing'
+begin
+  declare $Code String = toUpperCase(trim($CouponCode));
+  retrieve $Coupon from Ordering.Coupon where [Code = $Code] first;
+  @caption 'Known coupon?'
+  if $Coupon = empty then
+    change $Totals ("CouponState" = Ordering.CouponState.INVALID, "CouponCode" = $Code, "CouponMessage" = 'Coupon not found: ' + $Code);
+  elsif $Coupon/"ValidUntil" != empty and $Coupon/"ValidUntil" < [%CurrentDateTime%] then
+    change $Totals ("CouponState" = Ordering.CouponState.INVALID, "CouponCode" = $Code, "CouponMessage" = 'Coupon ' + $Code + ' has expired');
+  elsif $Coupon/"IsDeliveryOnly" and $OrderType = Ordering.OrderType.PICKUP then
+    change $Totals ("CouponState" = Ordering.CouponState.NOT_APPLIED, "CouponCode" = $Code, "CouponMessage" = $Code + ' is valid for delivery orders only');
+  elsif $Totals/"Subtotal" < $Coupon/"MinimumSubtotal" then
+    change $Totals ("CouponState" = Ordering.CouponState.NOT_APPLIED, "CouponCode" = $Code,
+      "CouponMessage" = 'Add $' + formatDecimal(($Coupon/"MinimumSubtotal" - $Totals/"Subtotal") div 100, '#,##0.00') + ' more to use ' + $Code);
+  else
+    $Percentage = call microflow Ordering.SUB_Percentage (Cents = $Totals/"Subtotal", Thousandths = $Coupon/"Percentage" * 1000);
+    change $Totals ("CouponState" = Ordering.CouponState.APPLIED, "CouponCode" = $Code, "CouponMessage" = $Coupon/"Description",
+      "Discount" = if $Coupon/"MaxDiscount" = empty then $Percentage else min($Percentage, $Coupon/"MaxDiscount"),
+      "FeeWaiver" = if $Coupon/"CouponType" = Ordering.CouponType.FREE_DELIVERY then Ordering.FeeWaiver.COUPON else Ordering.FeeWaiver.NONE);
+  end if;
+end;
+
+/** Tip percentage of a tip option. */
+create or modify microflow Ordering.SUB_TipPercent ($Tip: Enum Ordering.TipOption) returns Integer as $Percent
+folder 'Pricing'
+begin
+  return if $Tip = Ordering.TipOption.TEN then 10 else if $Tip = Ordering.TipOption.FIFTEEN then 15 else if $Tip = Ordering.TipOption.TWENTY then 20 else 0;
+end;
+
+/** The price of an order. The free-delivery threshold and the delivery minimum look at the subtotal before discount;
+    tax and tip at the subtotal after discount. Only pickup orders have no fee and no tip. */
+create or modify microflow Ordering.Totals_Calculate ($Subtotal: Integer, $ItemCount: Integer, $CouponCode: String, $OrderType: Enum Ordering.OrderType, $Tip: Enum Ordering.TipOption)
+returns Ordering.Totals as $Totals
+folder 'Pricing'
+begin
+  $Store = call microflow Ordering.Store_Get ();
+  $Totals = create Ordering.Totals ("Subtotal" = $Subtotal, "ItemCount" = $ItemCount, "MissingForMinimum" = max(0, $Store/"MinimumForDelivery" - $Subtotal), "MissingForFreeDelivery" = max(0, $Store/"FreeDeliveryFrom" - $Subtotal));
+  @caption 'Coupon entered?'
+  if $CouponCode != empty and trim($CouponCode) != '' then
+    call microflow Ordering.SUB_Totals_ApplyCoupon (Totals = $Totals, CouponCode = $CouponCode, OrderType = $OrderType);
+  end if;
+  declare $IsDelivery Boolean = $OrderType = Ordering.OrderType.DELIVERY;
+  declare $Base Integer = $Totals/"Subtotal" - $Totals/"Discount";
+  $TipPercent = call microflow Ordering.SUB_TipPercent (Tip = $Tip);
+  $Tax = call microflow Ordering.SUB_Percentage (Cents = $Base, Thousandths = $Store/"TaxPermille1000");
+  $TipAmount = call microflow Ordering.SUB_Percentage (Cents = $Base, Thousandths = $TipPercent * 1000);
+  change $Totals ("FeeWaiver" = if not($IsDelivery) then Ordering.FeeWaiver.NONE else if $Subtotal >= $Store/"FreeDeliveryFrom" then Ordering.FeeWaiver.THRESHOLD else $Totals/"FeeWaiver",
+    "Tax" = $Tax, "TipPercent" = if $IsDelivery then $TipPercent else 0, "Tip" = if $IsDelivery then $TipAmount else 0);
+  change $Totals ("DeliveryFee" = if $IsDelivery and $Totals/"FeeWaiver" = Ordering.FeeWaiver.NONE then $Store/"DeliveryFee" else 0);
+  change $Totals ("Total" = $Base + $Totals/"DeliveryFee" + $Totals/"Tax" + $Totals/"Tip");
+  return $Totals;
+end;
+
+/** The totals of a cart for the order type and tip chosen in the session. */
+create or modify microflow Ordering.Cart_Totals ($GuestSession: Ordering.GuestSession, $CartLines: List of Ordering.CartLine, $OrderType: Enum Ordering.OrderType) returns Ordering.Totals as $Totals
+folder 'Cart'
+begin
+  $Subtotal = sum $CartLines of $currentObject/"UnitPrice" * $currentObject/"Quantity";
+  $ItemCount = sum $CartLines by "Quantity";
+  $Totals = call microflow Ordering.Totals_Calculate (Subtotal = round($Subtotal), ItemCount = round($ItemCount), CouponCode = $GuestSession/"CouponCode", OrderType = $OrderType, Tip = $GuestSession/"Tip");
+  return $Totals;
+end;
+
+/** Applies a coupon to the cart. A code that is unknown or expired is reported and never replaces the current coupon. */
+create or modify microflow Ordering.Cart_ApplyCoupon ($GuestSession: Ordering.GuestSession, $CouponCode: String) returns Ordering.Totals as $Totals
+folder 'Cart'
+begin
+  $CartLines = call microflow Ordering.Cart_Lines (GuestSession = $GuestSession);
+  $Subtotal = sum $CartLines of $currentObject/"UnitPrice" * $currentObject/"Quantity";
+  $Totals = call microflow Ordering.Totals_Calculate (Subtotal = round($Subtotal), ItemCount = 1, CouponCode = $CouponCode, OrderType = Ordering.OrderType.DELIVERY, Tip = $GuestSession/"Tip");
+  @caption 'Valid coupon?'
+  if $Totals/"CouponState" != Ordering.CouponState.INVALID and $Totals/"CouponState" != Ordering.CouponState.NONE then
+    change $GuestSession ("CouponCode" = $Totals/"CouponCode");
+    commit $GuestSession;
+  end if;
+  return $Totals;
+end;

@@ -1,0 +1,12 @@
+.scr-13 {
+  .det { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
+  table.lines { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.lines th { text-align: left; font-size: 11px; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700; padding: 8px; border-bottom: 1px solid var(--border); background: var(--surface-container); }
+  table.lines td { padding: 10px 8px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+  table.lines .num { text-align: right; white-space: nowrap; }
+  .mod { font-size: 12px; color: var(--text-secondary); } .mod.add { color: var(--success-text); } .mod.rem { color: var(--error-text); }
+  .hist { display: grid; gap: 6px; font-size: 13px; }
+  .hist div { display: flex; gap: 12px; } .hist .ts { color: var(--text-muted); width: 72px; flex-shrink: 0; }
+  .tablewrap { overflow-x: auto; }
+  @media (max-width: 1023px) { .det { grid-template-columns: 1fr; } }
+}

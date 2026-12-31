@@ -1,0 +1,177 @@
+mdl 1;
+
+-- Menu screen (SCR-02): tabs, search, diet filters and product lists.
+
+/** The store with its address, opening texts and allergen notice. */
+create or modify microflow Storefront.DS_Store () returns Storefront.StoreView as $StoreView
+folder 'Shell'
+begin
+  $Store = call microflow Ordering.Store_Get ();
+  $StoreView = create Storefront.StoreView ("Name" = $Store/"Name", "Address" = $Store/"Address", "Phone" = $Store/"Phone", "AllergenNotice" = $Store/"AllergenNotice");
+  return $StoreView;
+end;
+
+/** The state of the menu screen, for a category or for a search. */
+create or modify microflow Storefront.DS_Ui_Menu ($Category: String, $Query: String) returns Storefront.Ui as $Ui
+folder 'Menu'
+begin
+  $Ui = call microflow Storefront.DS_Ui (Screen = 'menu');
+  change $Ui ("MenuCategory" = if $Category = 'sides' or $Category = 'drinks' or $Category = 'desserts' then $Category else 'pizzas', "Query" = $Query, "SearchText" = $Query);
+  return $Ui;
+end;
+
+/** The search text in use: trimmed, lower case, and empty below two characters. */
+create or modify microflow Storefront.SUB_Menu_Query ($Ui: Storefront.Ui) returns String as $Query
+folder 'Menu'
+begin
+  declare $Typed String = if $Ui/"Query" = empty then '' else toLowerCase(trim($Ui/"Query"));
+  return if length($Typed) < 2 then '' else $Typed;
+end;
+
+/** The published products that match the search and the diet filters. Without a search only the open category counts. */
+create or modify microflow Storefront.SUB_Menu_Match ($Ui: Storefront.Ui, $CategoryCode: String) returns List of Catalog.Product as $Matches
+folder 'Menu'
+begin
+  $Query = call microflow Storefront.SUB_Menu_Query (Ui = $Ui);
+  declare $Code String = toUpperCase($CategoryCode);
+  @caption 'One category?'
+  if $Code != '' then
+    retrieve $InCategory from Catalog.Product where [Status = 'PUBLISHED' and Catalog.Product_Category/Catalog.Category/Code = $Code and contains(SearchText, $Query)] sort by "SortOrder" asc;
+    $CategoryMatches = filter $InCategory where (not($Ui/"IsVegetarianOnly") or $currentObject/"DietText" != 'Not vegetarian') and (not($Ui/"IsVeganOnly") or $currentObject/"DietText" = '<Vegan />') and (not($Ui/"IsSpicyOnly") or $currentObject/"Spice" != Catalog.SpiceLevel.NONE);
+    return $CategoryMatches;
+  end if;
+  retrieve $All from Catalog.Product where [Status = 'PUBLISHED' and contains(SearchText, $Query)] sort by "SortOrder" asc;
+  $Matches = filter $All where (not($Ui/"IsVegetarianOnly") or $currentObject/"DietText" != 'Not vegetarian') and (not($Ui/"IsVeganOnly") or $currentObject/"DietText" = '<Vegan />') and (not($Ui/"IsSpicyOnly") or $currentObject/"Spice" != Catalog.SpiceLevel.NONE);
+  return $Matches;
+end;
+
+/** The four category tabs with their number of products. */
+create or modify microflow Storefront.DS_MenuTabs ($Ui: Storefront.Ui) returns List of Storefront.TabView as $Tabs
+folder 'Menu'
+begin
+  $Tabs = create list of Storefront.TabView;
+  $Query = call microflow Storefront.SUB_Menu_Query (Ui = $Ui);
+  retrieve $Categories from Catalog.Category sort by "SortOrder" asc;
+  retrieve $Products from Catalog.Product where [Status = 'PUBLISHED'];
+  loop $Category in $Categories
+  begin
+    $InCategory = filter $Products by Catalog.Product_Category = $Category;
+    $ProductCount = count $InCategory;
+    $Tab = create Storefront.TabView ("Code" = toLowerCase($Category/"Code"), "FileName" = $Category/"FileName", "Name" = $Category/"Name", "Icon" = $Category/"Icon", "ProductCount" = $ProductCount,
+      "IsActive" = $Query = '' and toLowerCase($Category/"Code") = $Ui/"MenuCategory");
+    add $Tab to $Tabs;
+  end loop;
+  return $Tabs;
+end;
+
+/** The groups of cards: the open category, or every category with a search result under its own heading. */
+create or modify microflow Storefront.DS_MenuGroups ($Ui: Storefront.Ui) returns List of Storefront.TabView as $Groups
+folder 'Menu'
+begin
+  $Groups = create list of Storefront.TabView;
+  $Query = call microflow Storefront.SUB_Menu_Query (Ui = $Ui);
+  retrieve $Categories from Catalog.Category sort by "SortOrder" asc;
+  $Matches = call microflow Storefront.SUB_Menu_Match (Ui = $Ui, CategoryCode = if $Query = '' then $Ui/"MenuCategory" else '');
+  loop $Category in $Categories
+  begin
+    $InCategory = filter $Matches by Catalog.Product_Category = $Category;
+    $ProductCount = count $InCategory;
+    if $ProductCount > 0 then
+      $Group = create Storefront.TabView ("Code" = toLowerCase($Category/"Code"), "FileName" = $Category/"FileName", "Name" = $Category/"Name", "ProductCount" = $ProductCount, "IsActive" = $Query != '');
+      add $Group to $Groups;
+    end if;
+  end loop;
+  return $Groups;
+end;
+
+/** The cards of one group. */
+create or modify microflow Storefront.DS_MenuProducts ($Ui: Storefront.Ui, $CategoryCode: String) returns List of Catalog.Product as $Products
+folder 'Menu'
+begin
+  $Products = call microflow Storefront.SUB_Menu_Match (Ui = $Ui, CategoryCode = $CategoryCode);
+  return $Products;
+end;
+
+/** The result line of the menu: how many products match. */
+create or modify microflow Storefront.DS_Menu ($Ui: Storefront.Ui) returns Storefront.MenuView as $MenuView
+folder 'Menu'
+begin
+  $Query = call microflow Storefront.SUB_Menu_Query (Ui = $Ui);
+  $Store = call microflow Ordering.Store_Get ();
+  $Matches = call microflow Storefront.SUB_Menu_Match (Ui = $Ui, CategoryCode = if $Query = '' then $Ui/"MenuCategory" else '');
+  $ResultCount = count $Matches;
+  declare $CategoryCode String = toUpperCase($Ui/"MenuCategory");
+  retrieve $Category from Catalog.Category where [Code = $CategoryCode] first;
+  retrieve $Published from Catalog.Product where [Status = 'PUBLISHED'];
+  $ProductCount = count $Published;
+  declare $IsFiltered Boolean = $Ui/"IsVegetarianOnly" or $Ui/"IsVeganOnly" or $Ui/"IsSpicyOnly";
+  $MenuView = create Storefront.MenuView ("ResultCount" = $ResultCount, "IsSearch" = $Query != '', "IsFiltered" = $IsFiltered, "FileName" = $Category/"FileName", "AllergenNotice" = $Store/"AllergenNotice", "ProductCount" = $ProductCount,
+    "ResultText" = if $Query != '' then toString($ResultCount) + (if $ResultCount = 1 then ' module matches ''' else ' modules match ''') + trim($Ui/"Query") + ''''
+      else if $Ui/"Query" != empty and length(trim($Ui/"Query")) = 1 then 'Type at least 2 characters to search.'
+      else toString($ResultCount) + (if $ResultCount = 1 then ' module in ' else ' modules in ') + $Category/"FileName");
+  return $MenuView;
+end;
+
+/** Enter in the header search: opens the menu with the results. */
+create or modify microflow Storefront.ACT_Search ($Ui: Storefront.Ui)
+folder 'Menu'
+begin
+  declare $Typed String = if $Ui/"SearchText" = empty then '' else trim($Ui/"SearchText");
+  @caption 'Two characters or more?'
+  if length($Typed) < 2 then
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'Type at least 2 characters to search.', Link = empty, LinkText = empty);
+    change $Ui ("SearchText" = $Typed) refresh;
+  else
+    show page Storefront.Search (Query = $Typed);
+  end if;
+end;
+
+/** Typing in the menu search: redraws the cards. */
+create or modify nanoflow Storefront.NF_Menu_Search ($Ui: Storefront.Ui)
+folder 'Menu'
+begin
+  change $Ui ("Query" = $Ui/"Query") refresh;
+end;
+
+/** Switches a diet filter on or off. */
+create or modify nanoflow Storefront.NF_Menu_ToggleFilter ($Ui: Storefront.Ui, $Filter: String)
+folder 'Menu'
+begin
+  change $Ui ("IsVegetarianOnly" = if $Filter = 'vegetarian' then not($Ui/"IsVegetarianOnly") else $Ui/"IsVegetarianOnly",
+    "IsVeganOnly" = if $Filter = 'vegan' then not($Ui/"IsVeganOnly") else $Ui/"IsVeganOnly",
+    "IsSpicyOnly" = if $Filter = 'spicy' then not($Ui/"IsSpicyOnly") else $Ui/"IsSpicyOnly") refresh;
+end;
+
+/** Clears the search and the filters. */
+create or modify nanoflow Storefront.NF_Menu_ShowAll ($Ui: Storefront.Ui)
+folder 'Menu'
+begin
+  change $Ui ("Query" = '', "IsVegetarianOnly" = false, "IsVeganOnly" = false, "IsSpicyOnly" = false) refresh;
+end;
+
+/** + import in the info panel, with the chosen quantity. */
+create or modify nanoflow Storefront.NF_Info_Import ($Ui: Storefront.Ui)
+folder 'Menu'
+begin
+  call microflow Storefront.ACT_Product_Import (Ui = $Ui, ProductCode = $Ui/"InfoCode", Quantity = $Ui/"InfoQuantity");
+end;
+
+/** The cart as a page of its own: the frame with the cart panel open. */
+create or modify microflow Storefront.DS_Ui_Cart () returns Storefront.Ui as $Ui
+folder 'Cart'
+begin
+  $Ui = call microflow Storefront.DS_Ui (Screen = 'cart');
+  change $Ui ("Overlay" = 'cart');
+  return $Ui;
+end;
+
+/** Closes the cart: back to the menu from the cart page, or just the panel. */
+create or modify microflow Storefront.ACT_Cart_Close ($Ui: Storefront.Ui)
+folder 'Cart'
+begin
+  if $Ui/"Screen" = 'cart' then
+    show page Storefront.Menu (Category = 'pizzas');
+  else
+    change $Ui ("Overlay" = '', "Dialog" = '', "CouponError" = '') refresh;
+  end if;
+end;

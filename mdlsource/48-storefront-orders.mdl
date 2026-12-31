@@ -1,0 +1,428 @@
+mdl 1;
+
+-- Orders as their guest sees them: home panel, confirmation (SCR-08), tracking (SCR-09), lookup (SCR-10) and receipt (SCR-13).
+
+/** Developer label and badge color of a status. */
+create or modify microflow Storefront.SUB_OrderView_Status ($OrderView: Storefront.OrderView, $Status: Enum Ordering.OrderStatus)
+folder 'Orders'
+begin
+  case $Status
+    when PAYMENT_PENDING then
+      change $OrderView ("StatusCode" = 'STAGED', "StatusClass" = 'st-staged');
+    when PAYMENT_FAILED then
+      change $OrderView ("StatusCode" = 'PAYMENT_FAILED', "StatusClass" = 'st-failed');
+    when QUEUED then
+      change $OrderView ("StatusCode" = 'QUEUED', "StatusClass" = 'st-queued');
+    when BAKING then
+      change $OrderView ("StatusCode" = 'BAKING', "StatusClass" = 'st-baking');
+    when QA_CHECK then
+      change $OrderView ("StatusCode" = 'QA_CHECK', "StatusClass" = 'st-qa');
+    when READY_FOR_DISPATCH then
+      change $OrderView ("StatusCode" = 'DISPATCH_READY', "StatusClass" = 'st-dispatch');
+    when READY_FOR_PICKUP then
+      change $OrderView ("StatusCode" = 'READY_TO_PULL', "StatusClass" = 'st-dispatch');
+    when OUT_FOR_DELIVERY then
+      change $OrderView ("StatusCode" = 'IN_TRANSIT', "StatusClass" = 'st-dispatch');
+    when DELIVERED then
+      change $OrderView ("StatusCode" = 'DEPLOYED', "StatusClass" = 'st-deployed');
+    when PICKED_UP then
+      change $OrderView ("StatusCode" = 'PULLED', "StatusClass" = 'st-deployed');
+    when CANCELLED, (empty) then
+      change $OrderView ("StatusCode" = 'ROLLED_BACK', "StatusClass" = 'st-failed');
+  end case;
+  $IsFinal = call microflow Simulation.SUB_Status_IsFinal (Status = $Status);
+  change $OrderView ("Status" = $Status, "StatusPlain" = getCaption($Status), "IsFinal" = $IsFinal, "IsCancelled" = $Status = Ordering.OrderStatus.CANCELLED,
+    "IsUnpaid" = $Status = Ordering.OrderStatus.PAYMENT_PENDING or $Status = Ordering.OrderStatus.PAYMENT_FAILED);
+end;
+
+/** The amounts, payment and address of an order. */
+create or modify microflow Storefront.SUB_OrderView_Amounts ($OrderView: Storefront.OrderView, $PizzaOrder: Ordering.PizzaOrder)
+folder 'Orders'
+begin
+  $Subtotal = call microflow Catalog.SUB_Money (Cents = $PizzaOrder/"Subtotal");
+  $Discount = call microflow Catalog.SUB_Money (Cents = 0 - $PizzaOrder/"Discount");
+  $Fee = call microflow Catalog.SUB_Money (Cents = $PizzaOrder/"DeliveryFee");
+  $Tax = call microflow Catalog.SUB_Money (Cents = $PizzaOrder/"Tax");
+  $Tip = call microflow Catalog.SUB_Money (Cents = $PizzaOrder/"Tip");
+  $Total = call microflow Catalog.SUB_Money (Cents = $PizzaOrder/"Total");
+  $PaidText = call java action Ordering.StoreTime (Moment = $PizzaOrder/"PaidAt", Pattern = 'yyyy-MM-dd HH:mm');
+  $RefundedText = call java action Ordering.StoreTime (Moment = $PizzaOrder/"RefundedAt", Pattern = 'yyyy-MM-dd HH:mm');
+  declare $PaidWith String = if $PizzaOrder/"PaymentLabel" = empty then '—' else $PizzaOrder/"PaymentLabel";
+  declare $IsRefunded Boolean = $PizzaOrder/"PaymentStatus" = Ordering.PaymentStatus.REFUNDED;
+  change $OrderView ("SubtotalText" = $Subtotal, "HasDiscount" = $PizzaOrder/"Discount" > 0, "DiscountLabel" = 'Coupon ' + $PizzaOrder/"CouponCode", "DiscountText" = $Discount,
+    "FeeText" = $Fee + (if $PizzaOrder/"FeeWaiver" = Ordering.FeeWaiver.THRESHOLD then ' (free from $40.00)' else if $PizzaOrder/"FeeWaiver" = Ordering.FeeWaiver.COUPON then ' (FREE_DISPATCH)' else ''),
+    "TaxText" = $Tax, "TipLabel" = 'Courier tip ' + toString($PizzaOrder/"TipPercent") + ' %', "TipText" = $Tip, "TotalText" = $Total,
+    "PaymentText" = $PaidWith, "PaymentStatus" = getKey($PizzaOrder/"PaymentStatus"), "PaymentClass" = if $IsRefunded then 'c-warn' else if $PizzaOrder/"PaymentStatus" = Ordering.PaymentStatus.PAID then 'c-green' else 'c-error',
+    "TransactionText" = if $PizzaOrder/"TransactionId" = empty then 'No payment was taken.' else 'TxID ' + $PizzaOrder/"TransactionId" + ' (simulated)',
+    "TransactionCode" = if $PizzaOrder/"TransactionId" = empty then '' else 'TxID ' + $PizzaOrder/"TransactionId" + ' (simulated)', "PaidText" = if $PizzaOrder/"PaidAt" = empty then '' else $PaidText,
+    "RefundText" = if $IsRefunded then 'Refund of ' + $Total + ' issued to ' + $PaidWith + ' (simulated).' else '',
+    "DialogText" = if $PizzaOrder/"PaymentStatus" = Ordering.PaymentStatus.PAID then $Total + ' will be refunded to ' + $PaidWith + ' (simulated).' else 'Nothing was charged.',
+    "ContactName" = $PizzaOrder/"ContactName", "ContactEmail" = $PizzaOrder/"ContactEmail", "ContactPhone" = $PizzaOrder/"ContactPhone",
+    "AddressText" = $PizzaOrder/"Line1" + (if $PizzaOrder/"Line2" = empty or $PizzaOrder/"Line2" = '' then '' else ', ' + $PizzaOrder/"Line2"),
+    "CityText" = $PizzaOrder/"City" + ', ' + $PizzaOrder/"State" + ' ' + $PizzaOrder/"Zip", "NotesText" = if $PizzaOrder/"Notes" = empty then '' else $PizzaOrder/"Notes", "DestinationName" = $PizzaOrder/"Line1");
+  @caption 'Refund on the receipt?'
+  if $IsRefunded then
+    change $OrderView ("TransactionText" = $OrderView/"TransactionText" + ' · refund ' + $PizzaOrder/"RefundId" + ', ' + $RefundedText);
+  end if;
+end;
+
+/** The banner under the title and what the guest may still do. */
+create or modify microflow Storefront.SUB_OrderView_Banner ($OrderView: Storefront.OrderView, $PizzaOrder: Ordering.PizzaOrder)
+folder 'Orders'
+begin
+  $DoneAt = call java action Ordering.StoreTime (Moment = $PizzaOrder/"CompletedAt", Pattern = 'HH:mm');
+  declare $Status Enum Ordering.OrderStatus = $PizzaOrder/"Status";
+  change $OrderView ("BannerKind" = '', "CanRetry" = $Status = Ordering.OrderStatus.PAYMENT_FAILED, "RollbackMode" = '', "RollbackText" = '');
+  @caption 'Unpaid?'
+  if $Status = Ordering.OrderStatus.PAYMENT_PENDING then
+    change $OrderView ("BannerKind" = 'warn', "BannerIcon" = 'hourglass_top', "BannerTitle" = 'STAGED — Processing payment…', "BannerText" = 'The pipeline starts as soon as the simulated payment is confirmed.');
+  elsif $Status = Ordering.OrderStatus.PAYMENT_FAILED then
+    retrieve $Attempt from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $PizzaOrder] sort by "AttemptNumber" desc first;
+    change $OrderView ("BannerKind" = 'error', "BannerIcon" = 'credit_card_off', "BannerTitle" = 'PAYMENT_FAILED // ' + getCaption($Attempt/"FailureCode") + '.',
+      "BannerText" = 'Retry the payment or cancel the order. Attempt ' + toString($Attempt/"AttemptNumber") + ' of 3 failed. Unpaid orders are rolled back after 10 minutes.', "RollbackMode" = 'allowed', "RollbackText" = 'You can cancel until baking starts.');
+  elsif $Status = Ordering.OrderStatus.CANCELLED then
+    change $OrderView ("BannerKind" = 'error', "BannerIcon" = 'undo', "BannerTitle" = 'ROLLED_BACK — This order was rolled back.',
+      "BannerText" = trim((if $PizzaOrder/"CancelledBy" = Ordering.CancelledBy.GUEST then 'You cancelled it.' else if $PizzaOrder/"CancelledBy" = Ordering.CancelledBy.STORE then 'The store cancelled it. Reason: ' + $PizzaOrder/"CancelReason" else 'Payment was not completed.') + ' ' + $OrderView/"RefundText"));
+  elsif $OrderView/"IsFinal" then
+    change $OrderView ("BannerKind" = 'success', "BannerIcon" = 'done_all', "BannerTitle" = if $Status = Ordering.OrderStatus.DELIVERED then 'DEPLOYED // Delivered at ' + $DoneAt + '.' else 'PULLED // Picked up at ' + $DoneAt + '.', "BannerText" = 'Enjoy your build!');
+  elsif $Status = Ordering.OrderStatus.QUEUED then
+    change $OrderView ("RollbackMode" = 'allowed', "RollbackText" = 'You can cancel until baking starts; you get a full refund (simulated).');
+  else
+    change $OrderView ("RollbackMode" = 'rejected', "RollbackText" = 'ROLLBACK REJECTED — your order is already ' + (if $Status = Ordering.OrderStatus.OUT_FOR_DELIVERY then 'on its way.' else if $Status = Ordering.OrderStatus.READY_FOR_DISPATCH or $Status = Ordering.OrderStatus.READY_FOR_PICKUP then 'packed.' else 'in the oven.'));
+  end if;
+end;
+
+/** What the current stage is doing, in words and percent. */
+create or modify microflow Storefront.SUB_OrderView_Detail ($OrderView: Storefront.OrderView, $PizzaOrder: Ordering.PizzaOrder, $Estimate: Simulation.Estimate)
+folder 'Orders'
+begin
+  declare $Status Enum Ordering.OrderStatus = $PizzaOrder/"Status";
+  declare $Kind String = if $Status = Ordering.OrderStatus.BAKING then 'bake' else if $Status = Ordering.OrderStatus.OUT_FOR_DELIVERY then 'route' else if $OrderView/"IsUnpaid" or $OrderView/"IsFinal" then '' else 'text';
+  declare $Percent Integer = if $Kind = 'bake' then $Estimate/"BakePercent" else if $Kind = 'route' then $Estimate/"RoutePercent" else 0;
+  declare $HasCourier Boolean = $PizzaOrder/"CourierCode" != empty and $PizzaOrder/"CourierCode" != '';
+  change $OrderView ("DetailKind" = $Kind, "DetailPercent" = $Percent, "ProgressStyle" = 'width:' + toString($Percent) + '%',
+    "DetailText" = if $Status = Ordering.OrderStatus.BAKING then (if $Percent >= 100 then 'Coming out of the oven' else 'Baking in ' + $PizzaOrder/"OvenName" + ' · ' + toString($Percent) + '%')
+      else if $Status = Ordering.OrderStatus.QUEUED then 'Waiting for a free oven slot · position ' + toString($Estimate/"QueuePosition") + ' in the queue'
+      else if $Status = Ordering.OrderStatus.QA_CHECK then 'Slicing, adding dips and sealing the box…'
+      else if $Status = Ordering.OrderStatus.READY_FOR_DISPATCH then (if $HasCourier then 'Packed on the dispatch shelf. ' + $PizzaOrder/"CourierHandle" + ' is arriving at the kitchen.' else 'Packed on the dispatch shelf. Waiting for a free courier.')
+      else if $Status = Ordering.OrderStatus.OUT_FOR_DELIVERY then $PizzaOrder/"CourierHandle" + ' is on the way'
+      else if $Status = Ordering.OrderStatus.READY_FOR_PICKUP then 'Ready at the counter: 2140 Folsom Street' else '');
+end;
+
+/** Remaining time, map and courier. */
+create or modify microflow Storefront.SUB_OrderView_Progress ($OrderView: Storefront.OrderView, $PizzaOrder: Ordering.PizzaOrder)
+folder 'Orders'
+begin
+  $Estimate = call microflow Simulation.Order_Estimate (PizzaOrder = $PizzaOrder);
+  call microflow Storefront.SUB_OrderView_Detail (OrderView = $OrderView, PizzaOrder = $PizzaOrder, Estimate = $Estimate);
+  declare $Status Enum Ordering.OrderStatus = $PizzaOrder/"Status";
+  declare $IsOpen Boolean = not($OrderView/"IsFinal") and not($OrderView/"IsUnpaid");
+  $EtaText = call microflow Simulation.SUB_MinutesSeconds (Seconds = $Estimate/"RemainingSeconds");
+  $EtaAt = call java action Ordering.StoreTime (Moment = addSeconds([%CurrentDateTime%], $Estimate/"RemainingSeconds"), Pattern = 'HH:mm');
+  $ReadyAt = call java action Ordering.StoreTime (Moment = addSeconds([%CurrentDateTime%], $Estimate/"ReadySeconds"), Pattern = 'HH:mm');
+  $RefreshedAt = call java action Ordering.StoreTime (Moment = [%CurrentDateTime%], Pattern = 'HHmmssSSS');
+  declare $OnTheWay Boolean = $Status = Ordering.OrderStatus.OUT_FOR_DELIVERY;
+  declare $IsReady Boolean = $Status = Ordering.OrderStatus.READY_FOR_PICKUP;
+  declare $Route Integer = $Estimate/"RoutePercent";
+  declare $HasCourier Boolean = $PizzaOrder/"CourierCode" != empty and $PizzaOrder/"CourierCode" != '';
+  declare $CourierStatus String = 'Order delivered';
+  @caption 'Courier busy with this order?'
+  if $HasCourier and $IsOpen then
+    retrieve $Courier from Simulation.Courier where [Code = $PizzaOrder/CourierCode] first;
+    set $CourierStatus = getCaption($Courier/"Status");
+  end if;
+  change $OrderView ("QueuePosition" = $Estimate/"QueuePosition", "HasEta" = $IsOpen, "EtaSeconds" = $Estimate/"RemainingSeconds", "EtaText" = $EtaText, "EtaClock" = '~' + $EtaAt, "RefreshedAt" = $RefreshedAt,
+    "ReadyLabel" = if $IsReady then 'READY_NOW' else if $Status = Ordering.OrderStatus.PICKED_UP then 'PULLED' else 'READY_AT',
+    "ReadyText" = if $IsReady then 'at the counter' else if $Status = Ordering.OrderStatus.PICKED_UP then 'done' else if $IsOpen then '~' + $ReadyAt else '--:--',
+    "ReadyNote" = if $IsReady then 'Show your commit hash #' + $PizzaOrder/"CommitHash" + ' at the counter.' else '',
+    "IsMapLive" = $OnTheWay or $Status = Ordering.OrderStatus.READY_FOR_DISPATCH, "MapBadge" = if $OnTheWay or $Status = Ordering.OrderStatus.READY_FOR_DISPATCH then 'LIVE' else if $Status = Ordering.OrderStatus.DELIVERED then 'ARRIVED' else 'STANDBY',
+    "HasMapNote" = not($OnTheWay) and not($OrderView/"IsFinal"), "HasCourier" = $HasCourier and not($OrderView/"IsCancelled"), "IsCourierOnMap" = $OnTheWay or $Status = Ordering.OrderStatus.DELIVERED,
+    "CourierStyle" = 'left:' + formatDecimal(28 + $Route * 0.5, '0.0') + '%;top:' + formatDecimal(66 - $Route * 0.4, '0.0') + '%', "CourierStatus" = $CourierStatus,
+    "CourierHandle" = $PizzaOrder/"CourierHandle", "CourierText" = $PizzaOrder/"CourierHandle" + ' · ' + toUpperCase($PizzaOrder/"CourierVehicle"), "CourierIcon" = $PizzaOrder/"CourierIcon",
+    "DistanceText" = formatDecimal($Estimate/"DistanceLeft", '0.0') + ' mi');
+end;
+
+/** Fills an order view from the order: the same texts on every screen. */
+create or modify microflow Storefront.SUB_OrderView_Fill ($OrderView: Storefront.OrderView, $PizzaOrder: Ordering.PizzaOrder)
+folder 'Orders'
+begin
+  $PlacedText = call java action Ordering.StoreTime (Moment = $PizzaOrder/"PlacedAt", Pattern = 'yyyy-MM-dd HH:mm');
+  $Load = call microflow Simulation.Kitchen_Load ();
+  $Store = call microflow Ordering.Store_Get ();
+  declare $IsDelivery Boolean = $PizzaOrder/"OrderType" = Ordering.OrderType.DELIVERY;
+  declare $IsDone Boolean = $PizzaOrder/"CompletedAt" != empty;
+  change $OrderView ("OrderNumber" = $PizzaOrder/"OrderNumber", "OrderCode" = 'MX-' + toString($PizzaOrder/"OrderNumber"), "Hash" = '#' + $PizzaOrder/"CommitHash", "Commit" = $PizzaOrder/"CommitHash", "IsDelivery" = $IsDelivery, "TypeText" = getKey($PizzaOrder/"OrderType"),
+    "PlacedText" = $PlacedText, "Stage" = $PizzaOrder/"LastStage", "TrackPath" = '/p/track/' + $PizzaOrder/"TrackingToken",
+    "FillStyle" = 'width:' + toString(if $IsDone then 80 else max(0, $PizzaOrder/"LastStage" - 1) * 20) + '%',
+    "OvenText" = toString($Load/"OvensOnline") + '/' + toString($Load/"OvenCount") + ' ovens online · thermal load ' + toString($Load/"Percent") + '%', "StoreName" = $Store/"Name", "StoreAddress" = $Store/"Address", "StorePhone" = $Store/"Phone");
+  call microflow Storefront.SUB_OrderView_Status (OrderView = $OrderView, Status = $PizzaOrder/"Status");
+  call microflow Storefront.SUB_OrderView_Amounts (OrderView = $OrderView, PizzaOrder = $PizzaOrder);
+  call microflow Storefront.SUB_OrderView_Banner (OrderView = $OrderView, PizzaOrder = $PizzaOrder);
+  call microflow Storefront.SUB_OrderView_Progress (OrderView = $OrderView, PizzaOrder = $PizzaOrder);
+end;
+
+/** The number in an order code: MX-1061, mx-1061 or 1061. Zero when it is not an order code. */
+create or modify microflow Storefront.SUB_OrderCode_Number ($Code: String) returns Integer as $OrderNumber
+folder 'Orders'
+begin
+  declare $Clean String = toUpperCase(trim(if $Code = empty then '' else $Code));
+  return if isMatch($Clean, '(MX-?)?[0-9]{1,8}') then parseInteger(replaceAll($Clean, '[^0-9]', ''), 0) else 0;
+end;
+
+/** The state of a screen about one order. An order that this session may not see is reported in the same way as one that does not exist. */
+create or modify microflow Storefront.DS_Ui_Order ($Number: String, $Screen: String) returns Storefront.Ui as $Ui
+folder 'Orders'
+begin
+  $OrderNumber = call microflow Storefront.SUB_OrderCode_Number (Code = $Number);
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderNumber);
+  @caption 'Access?'
+  if $PizzaOrder != empty then
+    $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+    call microflow Ordering.Session_GrantAccess (GuestSession = $GuestSession, PizzaOrder = $PizzaOrder, HasPlaced = false);
+  end if;
+  $Ui = call microflow Storefront.DS_Ui (Screen = $Screen);
+  change $Ui ("IsMissing" = $PizzaOrder = empty, "OrderNumber" = $OrderNumber, "MissingPath" = '/p/order/' + $Number);
+  return $Ui;
+end;
+
+/** The tracking screen behind a personal link. The link gives this session access to the order. */
+create or modify microflow Storefront.DS_Ui_TrackLink ($Token: String) returns Storefront.Ui as $Ui
+folder 'Orders'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  $PizzaOrder = call microflow Ordering.Session_OpenToken (GuestSession = $GuestSession, Token = $Token);
+  $Ui = call microflow Storefront.DS_Ui (Screen = 'track');
+  change $Ui ("IsMissing" = $PizzaOrder = empty, "OrderNumber" = if $PizzaOrder = empty then 0 else $PizzaOrder/"OrderNumber");
+  return $Ui;
+end;
+
+/** The order on the screen. */
+create or modify microflow Storefront.DS_Order ($Ui: Storefront.Ui) returns Storefront.OrderView as $OrderView
+folder 'Orders'
+begin
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $Ui/"OrderNumber");
+  @caption 'Access?'
+  if $PizzaOrder = empty then
+    return empty;
+  end if;
+  $OrderView = create Storefront.OrderView;
+  call microflow Storefront.SUB_OrderView_Fill (OrderView = $OrderView, PizzaOrder = $PizzaOrder);
+  return $OrderView;
+end;
+
+/** The order panel of the home page: the latest open order placed in this session. A finished one stays for a minute. */
+create or modify microflow Storefront.DS_HomeOrder ($Ui: Storefront.Ui) returns Storefront.OrderView as $OrderView
+folder 'Home'
+begin
+  $GuestSession = call microflow Ordering.Session_Get ();
+  retrieve $Placed from Ordering.PizzaOrder where [Ordering.OrderAccess_PizzaOrder/Ordering.OrderAccess[HasPlaced = true()]/Ordering.OrderAccess_GuestSession = $GuestSession] sort by "OrderNumber" desc limit 20;
+  declare $Since DateTime = addSeconds([%CurrentDateTime%], -60);
+  $Recent = filter $Placed where ($currentObject/"CompletedAt" = empty and $currentObject/"CancelledAt" = empty) or $currentObject/"CompletedAt" > $Since or $currentObject/"CancelledAt" > $Since;
+  $Open = filter $Recent where $currentObject/"CompletedAt" = empty and $currentObject/"CancelledAt" = empty;
+  $LatestOpen = head $Open;
+  $LatestRecent = head $Recent;
+  $OrderView = create Storefront.OrderView;
+  @caption 'Any?'
+  if $LatestRecent = empty then
+    return $OrderView;
+  end if;
+  call microflow Storefront.SUB_OrderView_Fill (OrderView = $OrderView, PizzaOrder = if $LatestOpen != empty then $LatestOpen else $LatestRecent);
+  return $OrderView;
+end;
+
+/** The five stages of the pipeline. Reached stages carry their time; a cancelled order stays at its last stage. */
+create or modify microflow Storefront.DS_Stages ($OrderView: Storefront.OrderView) returns List of Storefront.StageView as $Stages
+folder 'Orders'
+begin
+  $Stages = create list of Storefront.StageView;
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderView/"OrderNumber");
+  @caption 'Access?'
+  if $PizzaOrder = empty then
+    return $Stages;
+  end if;
+  declare $IsDelivery Boolean = $OrderView/"IsDelivery";
+  declare $IsDone Boolean = $PizzaOrder/"CompletedAt" != empty;
+  declare $Position Integer = 1;
+  while $Position <= 5
+  begin
+    declare $Moment DateTime = if $Position = 1 then $PizzaOrder/"QueuedAt" else if $Position = 2 then $PizzaOrder/"BakingAt" else if $Position = 3 then $PizzaOrder/"QaAt" else if $Position = 4 then $PizzaOrder/"ReadyAt" else $PizzaOrder/"CompletedAt";
+    $TimeText = call java action Ordering.StoreTime (Moment = $Moment, Pattern = 'HH:mm');
+    declare $IsCurrent Boolean = not($IsDone) and $Position = $PizzaOrder/"LastStage";
+    declare $IsReached Boolean = $IsDone or $Position < $PizzaOrder/"LastStage";
+    $Stage = create Storefront.StageView ("Position" = $Position, "IsCurrent" = $IsCurrent, "TimeText" = $TimeText,
+      "Label" = toString($Position) + '. ' + (if $Position = 1 then 'QUEUED' else if $Position = 2 then 'BAKING' else if $Position = 3 then 'QA_CHECK' else if $Position = 4 then (if $IsDelivery then 'DISPATCH' else 'READY_TO_PULL') else if $IsDelivery then 'DEPLOYED' else 'PULLED'),
+      "SubText" = (if $Position = 1 then 'Order received' else if $Position = 2 then 'In the oven' else if $Position = 3 then 'Quality check' else if $Position = 5 then (if $IsDelivery then 'Delivered' else 'Picked up')
+        else if not($IsDelivery) then 'Ready for pickup' else if $PizzaOrder/"DispatchedAt" != empty then 'Courier on the way' else 'Waiting for courier') + (if $IsReached and $TimeText != '' then ' · ' + $TimeText else if $IsCurrent and $OrderView/"IsCancelled" then ' · rolled back' else ''),
+      "Icon" = if $IsReached then 'check' else if $Position = 1 then 'inventory_2' else if $Position = 2 then 'local_pizza' else if $Position = 3 then 'fact_check' else if $Position = 5 then 'done_all' else if $IsDelivery then 'local_shipping' else 'storefront',
+      "ClassName" = if $IsReached then 'done' else if $IsCurrent then 'current' + (if $OrderView/"IsCancelled" then ' failed' else '') else '');
+    add $Stage to $Stages;
+    set $Position = $Position + 1;
+  end while;
+  return $Stages;
+end;
+
+/** The lines of an order, as they were when it was placed. */
+create or modify microflow Storefront.DS_OrderLines ($OrderView: Storefront.OrderView) returns List of Storefront.LineView as $Views
+folder 'Orders'
+begin
+  $Views = create list of Storefront.LineView;
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderView/"OrderNumber");
+  @caption 'Access?'
+  if $PizzaOrder = empty then
+    return $Views;
+  end if;
+  retrieve $OrderLines from Ordering.OrderLine where [Ordering.OrderLine_PizzaOrder = $PizzaOrder] sort by "SortOrder" asc;
+  loop $OrderLine in $OrderLines
+  begin
+    $Unit = call microflow Catalog.SUB_Money (Cents = $OrderLine/"UnitPrice");
+    $Amount = call microflow Catalog.SUB_Money (Cents = $OrderLine/"LineTotal");
+    $LineView = create Storefront.LineView ("Position" = $OrderLine/"SortOrder", "OrderNumber" = $PizzaOrder/"OrderNumber", "ProductCode" = $OrderLine/"ProductCode", "Name" = $OrderLine/"ProductName",
+      "RealName" = $OrderLine/"RealName" + (if $OrderLine/"IsPizza" then ' · ' + $OrderLine/"SizeLabel" else ''), "SizeLabel" = $OrderLine/"SizeLabel", "Mods" = $OrderLine/"Summary", "Allergens" = $OrderLine/"Allergens",
+      "Quantity" = $OrderLine/"Quantity", "UnitText" = $Unit, "AmountText" = $Amount, "IsPizza" = $OrderLine/"IsPizza");
+    add $LineView to $Views;
+  end loop;
+  return $Views;
+end;
+
+/** The choices of an order line: crust, sauce and cheese, extras with their price, and removed ingredients. */
+create or modify microflow Storefront.DS_LineParts ($LineView: Storefront.LineView) returns List of Storefront.OptionView as $Views
+folder 'Orders'
+begin
+  $Views = create list of Storefront.OptionView;
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $LineView/"OrderNumber");
+  @caption 'Pizza of an order of this session?'
+  if $PizzaOrder = empty or not($LineView/"IsPizza") then
+    return $Views;
+  end if;
+  retrieve $Parts from Ordering.OrderLinePart where [Ordering.OrderLinePart_OrderLine/Ordering.OrderLine/SortOrder = $LineView/Position and Ordering.OrderLinePart_OrderLine/Ordering.OrderLine/Ordering.OrderLine_PizzaOrder = $PizzaOrder] sort by "SortOrder" asc;
+  loop $Part in $Parts
+  begin
+    $Price = call microflow Catalog.SUB_Money (Cents = $Part/"Price");
+    $OptionView = create Storefront.OptionView ("Name" = $Part/"Label" + ': ' + $Part/"Name" + (if $Part/"Price" > 0 then ' +' + $Price else ''), "SubText" = if $Part/"IsDefault" and $Part/"PartKind" = Ordering.PartKind.BASE then '(default)' else '',
+      "Mode" = if $Part/"PartKind" = Ordering.PartKind.EXTRA then 'add' else if $Part/"PartKind" = Ordering.PartKind.REMOVED then 'rem' else '');
+    add $OptionView to $Views;
+  end loop;
+  return $Views;
+end;
+
+/** The status history of an order for the receipt: time and status only. */
+create or modify microflow Storefront.DS_StatusHistory ($OrderView: Storefront.OrderView) returns List of Storefront.OrderView as $Rows
+folder 'Orders'
+begin
+  $Rows = create list of Storefront.OrderView;
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderView/"OrderNumber");
+  @caption 'Access?'
+  if $PizzaOrder = empty then
+    return $Rows;
+  end if;
+  $PlacedAt = call java action Ordering.StoreTime (Moment = $PizzaOrder/"PlacedAt", Pattern = 'HH:mm');
+  $Placed = create Storefront.OrderView ("PlacedText" = $PlacedAt);
+  call microflow Storefront.SUB_OrderView_Status (OrderView = $Placed, Status = Ordering.OrderStatus.PAYMENT_PENDING);
+  add $Placed to $Rows;
+  retrieve $Changes from Ordering.StatusChange where [Ordering.StatusChange_PizzaOrder = $PizzaOrder] sort by "Sequence" asc, "ChangedAt" asc;
+  loop $StatusChange in $Changes
+  begin
+    $ChangedAt = call java action Ordering.StoreTime (Moment = $StatusChange/"ChangedAt", Pattern = 'HH:mm');
+    $Row = create Storefront.OrderView ("PlacedText" = $ChangedAt);
+    call microflow Storefront.SUB_OrderView_Status (OrderView = $Row, Status = $StatusChange/"ToStatus");
+    add $Row to $Rows;
+  end loop;
+  return $Rows;
+end;
+
+/** Refresh of an order on the screen. After a reset of the demo data the order is gone: its page then shows that. */
+create or modify microflow Storefront.ACT_Order_Refresh ($OrderView: Storefront.OrderView)
+folder 'Orders'
+begin
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderView/"OrderNumber");
+  @caption 'Removed by a reset?'
+  if $PizzaOrder = empty then
+    show page Storefront.Order (Number = $OrderView/"OrderCode");
+    return;
+  end if;
+  call microflow Storefront.SUB_OrderView_Fill (OrderView = $OrderView, PizzaOrder = $PizzaOrder);
+  change $OrderView ("OrderNumber" = $OrderView/"OrderNumber") refresh;
+end;
+
+/** The tick of the order screens. The poll of the frame reports a lost connection, so a failed tick is only repeated. */
+create or modify nanoflow Storefront.NF_Order_Refresh ($OrderView: Storefront.OrderView)
+folder 'Orders'
+begin
+  call microflow Storefront.ACT_Order_Refresh (OrderView = $OrderView) on error without rollback begin
+    log debug node 'Storefront' 'Order not refreshed, trying again.';
+  end error;
+end;
+
+/** Rollback order, confirmed. When baking started meanwhile, the order goes on and the guest reads why. */
+create or modify microflow Storefront.ACT_Order_Rollback ($Ui: Storefront.Ui, $OrderView: Storefront.OrderView)
+folder 'Orders'
+begin
+  $PizzaOrder = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderView/"OrderNumber");
+  @caption 'Removed by a reset?'
+  if $PizzaOrder = empty then
+    show page Storefront.Order (Number = $OrderView/"OrderCode");
+    return;
+  end if;
+  declare $WasPaid Boolean = $PizzaOrder/"PaymentStatus" = Ordering.PaymentStatus.PAID;
+  $IsCancelled = call microflow Ordering.Order_CancelByGuest (PizzaOrder = $PizzaOrder);
+  $Current = call microflow Storefront.SUB_Order_Find (OrderNumber = $OrderView/"OrderNumber");
+  call microflow Storefront.SUB_OrderView_Fill (OrderView = $OrderView, PizzaOrder = $Current);
+  @caption 'Rolled back?'
+  if $IsCancelled then
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'Order ' + $OrderView/"OrderCode" + ' rolled back.' + (if $WasPaid then ' Refund issued (simulated).' else ' Nothing was charged.'), Link = empty, LinkText = empty);
+  elsif $OrderView/"IsFinal" then
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.WARN, Text = 'Order ' + $OrderView/"OrderCode" + ' is already ' + $OrderView/"StatusCode" + '.', Link = empty, LinkText = empty);
+  else
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.ERROR, Text = if $OrderView/"RollbackText" = '' then 'A payment for this order is being processed.' else $OrderView/"RollbackText", Link = empty, LinkText = empty);
+  end if;
+  change $Ui ("Dialog" = '') refresh;
+end;
+
+/** Tells that something was copied. */
+create or modify microflow Storefront.ACT_Copied ($Ui: Storefront.Ui)
+folder 'Shell'
+begin
+  call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'Copied to clipboard.', Link = empty, LinkText = empty);
+  change $Ui ("Dialog" = '') refresh;
+end;
+
+-- ---------------------------------------------------------------- lookup
+
+/** An empty lookup form. */
+create or modify microflow Storefront.DS_LookupForm () returns Storefront.LookupForm as $Form
+folder 'Lookup'
+begin
+  $Form = create Storefront.LookupForm;
+  return $Form;
+end;
+
+/** git log --grep: opens the order when number and email belong together. The answer never tells which of the two is wrong. */
+create or modify microflow Storefront.ACT_Lookup_Find ($Form: Storefront.LookupForm)
+folder 'Lookup'
+begin
+  declare $Code String = toUpperCase(trim(if $Form/"OrderCode" = empty then '' else $Form/"OrderCode"));
+  declare $Email String = trim(if $Form/"Email" = empty then '' else $Form/"Email");
+  $OrderNumber = call microflow Storefront.SUB_OrderCode_Number (Code = $Code);
+  change $Form ("Problem" = '', "ProblemTitle" = '', "CheckCount" = $Form/"CheckCount" + 1,
+    "ErrOrder" = if $Code = '' then 'ORDER_NUMBER is required' else if $OrderNumber = 0 then 'ORDER_NUMBER must look like MX-1048' else '',
+    "ErrEmail" = if $Email = '' then 'CONTACT_EMAIL is required' else if isMatch($Email, '[^@ ]+@[^@ ]+[.][^@ .]{2,}') then '' else 'CONTACT_EMAIL is not a valid email address');
+  @caption 'Both filled in?'
+  if $Form/"ErrOrder" != '' or $Form/"ErrEmail" != '' then
+    change $Form ("CheckCount" = $Form/"CheckCount") refresh;
+    return;
+  end if;
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  $IsLocked = call microflow Ordering.Session_IsLookupLocked (GuestSession = $GuestSession);
+  @caption 'Too many attempts?'
+  if $IsLocked then
+    change $Form ("ProblemTitle" = 'Too many attempts.', "Problem" = 'Try again in 10 minutes.') refresh;
+    return;
+  end if;
+  $PizzaOrder = call microflow Ordering.Session_LookupOrder (GuestSession = $GuestSession, OrderNumber = $OrderNumber, Email = $Email);
+  @caption 'Found?'
+  if $PizzaOrder = empty then
+    change $Form ("ProblemTitle" = 'No order found.', "Problem" = 'No order matches this order number and email. Check both values and try again.') refresh;
+  else
+    show page Storefront.Order (Number = 'MX-' + toString($PizzaOrder/"OrderNumber"));
+  end if;
+end;

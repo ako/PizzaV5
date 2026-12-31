@@ -1,0 +1,26 @@
+.scr-03 {
+  .conf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; margin-top: 24px; align-items: start; }
+  .conf-left { position: sticky; top: calc(var(--header-h) + var(--banner-h) + 16px); display: grid; gap: 16px; }
+  .conf-left .img-frame { max-width: 480px; }
+  .live-tag { position: absolute; left: 12px; bottom: 12px; background: rgba(14,14,14,0.85); border: 1px solid var(--border); padding: 4px 8px; font-size: 11px; display: flex; gap: 6px; align-items: center; }
+  .group { margin-top: 28px; }
+  .group-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .xopt { display: flex; gap: 12px; align-items: center; padding: 10px 12px; background: var(--surface-container); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; min-height: 56px; }
+  .xopt:hover { background: var(--surface-high); }
+  .xopt input { width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+  .xopt.on { border-color: var(--primary); background: var(--primary-subtle); }
+  .xopt.dis { opacity: 0.38; cursor: not-allowed; }
+  .xopt .nm { font-weight: 700; font-size: 13px; } .xopt .vt { font-size: 11px; color: var(--text-muted); }
+  .xopt .pr { margin-left: auto; font-size: 12px; color: var(--success-text); white-space: nowrap; }
+  .ing { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border-subtle); }
+  .ing:last-child { border-bottom: 0; }
+  .ing.removed .nm { text-decoration: line-through; color: var(--text-disabled); }
+  .ctabar { margin-top: 32px; }
+  @media (max-width: 1023px) { .conf { grid-template-columns: 1fr; } .conf-left { position: static; } .conf-left .img-frame { max-width: 360px; } }
+  @media (max-width: 767px) {
+  .ctabar { position: fixed; left: 0; right: 0; bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); z-index: 95; margin: 0; padding: 10px 16px; background: var(--surface-container); border-top: 1px solid var(--border-strong); box-shadow: var(--shadow-top); }
+  .page { padding-bottom: 140px; }
+  }
+}

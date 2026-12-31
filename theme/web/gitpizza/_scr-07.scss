@@ -1,0 +1,8 @@
+.scr-07 {
+  .backdrop-hint { opacity: 0.35; pointer-events: none; }
+  .pay-opts { display: grid; gap: 8px; }
+  .pay-opts .opt { flex-direction: row; align-items: center; gap: 12px; min-height: 48px; }
+  .attempts { display: flex; gap: 6px; }
+  .attempts i { width: 28px; height: 6px; border-radius: 9999px; background: var(--surface-highest); display: block; }
+  .attempts i.f { background: var(--error); } .attempts i.r { background: var(--primary); } .attempts i.s { background: var(--success); }
+}

@@ -1,0 +1,336 @@
+mdl 1;
+
+-- Checkout (SCR-06): the form, its checks, the amounts, and placing the order.
+
+/** The state of the checkout screen. With an empty cart there is nothing to check out: the guest goes to the menu. */
+create or modify microflow Storefront.DS_Ui_Checkout () returns Storefront.Ui as $Ui
+folder 'Checkout'
+begin
+  $Ui = call microflow Storefront.DS_Ui (Screen = 'checkout');
+  change $Ui ("IsMissing" = $Ui/"CartCount" = 0);
+  return $Ui;
+end;
+
+/** Leaves the checkout for the menu, with a message. */
+create or modify microflow Storefront.ACT_Checkout_Empty ()
+folder 'Checkout'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  call microflow Storefront.SUB_Toast_ForNextScreen (GuestSession = $GuestSession, Kind = Ordering.ToastKind.INFO, Text = 'MANIFEST.LOCK is empty. Import a module first.', Link = empty);
+  show page Storefront.Menu (Category = 'pizzas');
+end;
+
+/** The form as the guest left it earlier in this session. */
+create or modify microflow Storefront.DS_CheckoutForm () returns Storefront.CheckoutForm as $Form
+folder 'Checkout'
+begin
+  $GuestSession = call microflow Ordering.Session_Get ();
+  $Form = create Storefront.CheckoutForm ("Line1" = $GuestSession/"Line1", "Line2" = $GuestSession/"Line2", "City" = $GuestSession/"City", "State" = $GuestSession/"State", "Zip" = $GuestSession/"Zip", "Notes" = $GuestSession/"Notes",
+    "Name" = $GuestSession/"ContactName", "Email" = $GuestSession/"ContactEmail", "Phone" = $GuestSession/"ContactPhone");
+  return $Form;
+end;
+
+/** Trimmed text; empty becomes an empty text. */
+create or modify microflow Storefront.SUB_Clean ($Text: String) returns String as $Clean
+folder 'Checkout'
+begin
+  return if $Text = empty then '' else trim($Text);
+end;
+
+/** The ten digits of a US phone number, without a leading +1; what remains of anything else. */
+create or modify microflow Storefront.SUB_Phone_Digits ($Phone: String) returns String as $Digits
+folder 'Checkout'
+begin
+  declare $All String = replaceAll(if $Phone = empty then '' else $Phone, '[^0-9]', '');
+  return if length($All) = 11 and startsWith($All, '1') then substring($All, 1) else $All;
+end;
+
+/** A phone number as (415) 555-0199. Anything that is not a US number stays as typed. */
+create or modify microflow Storefront.SUB_Phone_Format ($Phone: String) returns String as $Text
+folder 'Checkout'
+begin
+  $Digits = call microflow Storefront.SUB_Phone_Digits (Phone = $Phone);
+  return if length($Digits) = 10 then '(' + substring($Digits, 0, 3) + ') ' + substring($Digits, 3, 3) + '-' + substring($Digits, 6) else $Phone;
+end;
+
+/** Keeps the form and the choices in the session, so that a change of order type or a reload loses nothing. */
+create or modify microflow Storefront.SUB_Checkout_Store ($Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView, $GuestSession: Ordering.GuestSession)
+folder 'Checkout'
+begin
+  $Line1 = call microflow Storefront.SUB_Clean (Text = $Form/"Line1");
+  $Line2 = call microflow Storefront.SUB_Clean (Text = $Form/"Line2");
+  $City = call microflow Storefront.SUB_Clean (Text = $Form/"City");
+  $State = call microflow Storefront.SUB_Clean (Text = $Form/"State");
+  $Zip = call microflow Storefront.SUB_Clean (Text = $Form/"Zip");
+  $Notes = call microflow Storefront.SUB_Clean (Text = $Form/"Notes");
+  $Name = call microflow Storefront.SUB_Clean (Text = $Form/"Name");
+  $Email = call microflow Storefront.SUB_Clean (Text = $Form/"Email");
+  $Phone = call microflow Storefront.SUB_Phone_Format (Phone = $Form/"Phone");
+  $CleanPhone = call microflow Storefront.SUB_Clean (Text = $Phone);
+  change $GuestSession ("Line1" = $Line1, "Line2" = $Line2, "City" = $City, "State" = toUpperCase($State), "Zip" = $Zip, "Notes" = $Notes, "ContactName" = $Name, "ContactEmail" = $Email, "ContactPhone" = $CleanPhone,
+    "OrderType" = $View/"OrderType", "PaymentMethod" = $View/"PaymentMethod", "TestCard" = $View/"TestCard", "Tip" = $View/"Tip");
+  commit $GuestSession;
+end;
+
+/** Checks the contact details and, for a delivery, the address. The messages are empty until the guest has pressed Execute. */
+create or modify microflow Storefront.SUB_Checkout_Validate ($View: Storefront.CheckoutView, $GuestSession: Ordering.GuestSession)
+folder 'Checkout'
+begin
+  $Digits = call microflow Storefront.SUB_Phone_Digits (Phone = $GuestSession/"ContactPhone");
+  declare $IsDelivery Boolean = $GuestSession/"OrderType" = Ordering.OrderType.DELIVERY;
+  declare $Line1 String = if $IsDelivery and $GuestSession/"Line1" = '' then 'ADDRESS_LINE_1 is required' else '';
+  declare $City String = if $IsDelivery and $GuestSession/"City" = '' then 'CITY is required' else '';
+  declare $State String = if not($IsDelivery) then '' else if $GuestSession/"State" = '' then 'STATE is required' else if isMatch($GuestSession/"State", '[A-Z]{2}') then '' else 'STATE must be a 2-letter state code, e.g. CA';
+  declare $Zip String = if not($IsDelivery) then '' else if $GuestSession/"Zip" = '' then 'ZIP_CODE is required' else if isMatch($GuestSession/"Zip", '[0-9]{5}') then '' else 'ZIP_CODE must be 5 digits';
+  declare $Name String = if $GuestSession/"ContactName" = '' then 'CONTACT_NAME is required' else '';
+  declare $Email String = if $GuestSession/"ContactEmail" = '' then 'CONTACT_EMAIL is required' else if isMatch($GuestSession/"ContactEmail", '[^@ ]+@[^@ ]+[.][^@ .]{2,}') then '' else 'CONTACT_EMAIL is not a valid email address';
+  declare $Phone String = if $GuestSession/"ContactPhone" = '' then 'CONTACT_PHONE is required' else if length($Digits) = 10 then '' else 'CONTACT_PHONE must be a 10-digit US phone number';
+  declare $Errors Integer = (if $Line1 = '' then 0 else 1) + (if $City = '' then 0 else 1) + (if $State = '' then 0 else 1) + (if $Zip = '' then 0 else 1) + (if $Name = '' then 0 else 1) + (if $Email = '' then 0 else 1) + (if $Phone = '' then 0 else 1);
+  declare $Show Boolean = $View/"IsChecked";
+  change $View ("ErrorCount" = $Errors, "ErrLine1" = if $Show then $Line1 else '', "ErrCity" = if $Show then $City else '', "ErrState" = if $Show then $State else '', "ErrZip" = if $Show then $Zip else '',
+    "ErrName" = if $Show then $Name else '', "ErrEmail" = if $Show then $Email else '', "ErrPhone" = if $Show then $Phone else '');
+end;
+
+/** Checks whether the ZIP code is in the delivery zone, and places it on the map. */
+create or modify microflow Storefront.SUB_Checkout_Zone ($View: Storefront.CheckoutView, $GuestSession: Ordering.GuestSession)
+folder 'Checkout'
+begin
+  declare $Zip String = $GuestSession/"Zip";
+  declare $IsComplete Boolean = isMatch($Zip, '[0-9]{5}');
+  retrieve $Zones from Ordering.DeliveryZone where [IsActive = true()] sort by "Zip" asc;
+  $Zone = find $Zones by "Zip" = $Zip;
+  $Served = reduce $Zones from '' as String using $currentResult + (if $currentResult = '' then '' else ', ') + $currentObject/"Zip";
+  @caption 'In the zone?'
+  if $Zone != empty then
+    declare $Minutes Integer = round((175 + 60 + 40 * $Zone/"DistanceMiles") div (60 * max(1, @Simulation.SpeedFactor)));
+    change $View ("IsZoneOk" = true, "IsZoneOut" = false, "ZoneText" = 'ZONE_OK · ZIP ' + $Zip + ' · ' + $Zone/"Name" + ' · ' + formatDecimal($Zone/"DistanceMiles", '0.0') + ' mi from the kitchen',
+      "ZoneStyle" = 'left:' + formatDecimal(30 + $Zone/"DistanceMiles" * 18, '0.0') + '%;top:' + formatDecimal(62 - $Zone/"DistanceMiles" * 12, '0.0') + '%',
+      "EtaText" = '~' + toString(max(1, $Minutes)) + ' min after payment', "ZoneTitle" = formatDecimal($Zone/"DistanceMiles", '0.0') + ' mi');
+  else
+    change $View ("IsZoneOk" = false, "IsZoneOut" = $IsComplete, "ZoneTitle" = 'ZIP ' + $Zip + ' is outside our delivery zone.', "ZoneText" = 'We deliver to ' + $Served + '. Choose another address or switch to pickup.', "EtaText" = 'enter a ZIP in the zone');
+  end if;
+end;
+
+/** The amounts of the checkout. */
+create or modify microflow Storefront.SUB_Checkout_Amounts ($View: Storefront.CheckoutView, $GuestSession: Ordering.GuestSession, $CartLines: List of Ordering.CartLine)
+folder 'Checkout'
+begin
+  $Totals = call microflow Ordering.Cart_Totals (GuestSession = $GuestSession, CartLines = $CartLines, OrderType = $GuestSession/"OrderType");
+  $Store = call microflow Ordering.Store_Get ();
+  $Subtotal = call microflow Catalog.SUB_Money (Cents = $Totals/"Subtotal");
+  $Discount = call microflow Catalog.SUB_Money (Cents = 0 - $Totals/"Discount");
+  $Fee = call microflow Catalog.SUB_Money (Cents = $Totals/"DeliveryFee");
+  $Tax = call microflow Catalog.SUB_Money (Cents = $Totals/"Tax");
+  $Tip = call microflow Catalog.SUB_Money (Cents = $Totals/"Tip");
+  $Total = call microflow Catalog.SUB_Money (Cents = $Totals/"Total");
+  $Minimum = call microflow Catalog.SUB_Money (Cents = $Store/"MinimumForDelivery");
+  $Missing = call microflow Catalog.SUB_Money (Cents = $Totals/"MissingForMinimum");
+  declare $IsDelivery Boolean = $GuestSession/"OrderType" = Ordering.OrderType.DELIVERY;
+  $ReadyAt = call microflow Simulation.SUB_After (Start = [%CurrentDateTime%], Seconds = 140);
+  $ReadyText = call java action Ordering.StoreTime (Moment = $ReadyAt, Pattern = 'HH:mm');
+  change $View ("SubtotalText" = $Subtotal, "HasDiscount" = $Totals/"Discount" > 0, "DiscountText" = $Discount, "CouponCode" = $Totals/"CouponCode", "IsCouponApplied" = $Totals/"CouponState" = Ordering.CouponState.APPLIED,
+    "CouponText" = if $Totals/"CouponState" = Ordering.CouponState.NONE then '' else 'Coupon ' + $Totals/"CouponCode" + ': ' + $Totals/"CouponMessage",
+    "FeeText" = $Fee, "FeeNote" = if $Totals/"FeeWaiver" = Ordering.FeeWaiver.THRESHOLD then 'free from $40.00' else if $Totals/"FeeWaiver" = Ordering.FeeWaiver.COUPON then 'FREE_DISPATCH' else '',
+    "TaxText" = $Tax, "TipLabel" = 'COURIER_TIP (' + toString($Totals/"TipPercent") + '%)', "TipText" = $Tip, "TotalText" = $Total, "ReadyText" = '~' + $ReadyText,
+    "IsBelowMinimum" = $IsDelivery and $Totals/"MissingForMinimum" > 0, "MinimumText" = 'Delivery requires a subtotal of ' + $Minimum + '. Add ' + $Missing + ' more or choose pickup.');
+end;
+
+/** Names what is in the cart but no longer available. */
+create or modify microflow Storefront.SUB_Checkout_Problem ($CartLines: List of Ordering.CartLine) returns String as $Problem
+folder 'Checkout'
+begin
+  declare $Names String = '';
+  loop $CartLine in $CartLines
+  begin
+    @caption 'Available?'
+    if not($CartLine/"IsAvailable") then
+      retrieve $Product from $CartLine/Ordering.CartLine_Product;
+      set $Names = $Names + (if $Names = '' then '' else ', ') + $Product/"Name";
+    end if;
+  end loop;
+  @caption 'All available?'
+  if $Names != '' then
+    return 'No longer available: ' + $Names + '.';
+  end if;
+  $Reason = call microflow Storefront.SUB_Cart_BlockReason (CartLines = $CartLines);
+  return $Reason;
+end;
+
+/** Stores the form and recomputes everything the checkout shows. */
+create or modify microflow Storefront.SUB_Checkout_Update ($Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView)
+folder 'Checkout'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  call microflow Storefront.SUB_Checkout_Store (Form = $Form, View = $View, GuestSession = $GuestSession);
+  $CartLines = call microflow Ordering.Cart_Lines (GuestSession = $GuestSession);
+  $Problem = call microflow Storefront.SUB_Checkout_Problem (CartLines = $CartLines);
+  change $View ("IsDelivery" = $View/"OrderType" = Ordering.OrderType.DELIVERY, "ProblemText" = $Problem);
+  call microflow Storefront.SUB_Checkout_Validate (View = $View, GuestSession = $GuestSession);
+  call microflow Storefront.SUB_Checkout_Zone (View = $View, GuestSession = $GuestSession);
+  call microflow Storefront.SUB_Checkout_Amounts (View = $View, GuestSession = $GuestSession, CartLines = $CartLines);
+end;
+
+/** The checkout next to the form. */
+create or modify microflow Storefront.DS_CheckoutView ($Form: Storefront.CheckoutForm) returns Storefront.CheckoutView as $View
+folder 'Checkout'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  $View = create Storefront.CheckoutView ("OrderType" = $GuestSession/"OrderType", "PaymentMethod" = $GuestSession/"PaymentMethod", "TestCard" = $GuestSession/"TestCard", "Tip" = $GuestSession/"Tip");
+  call microflow Storefront.SUB_Checkout_Update (Form = $Form, View = $View);
+  return $View;
+end;
+
+/** The guest changed a field. Messages of fields that are right now disappear. */
+create or modify microflow Storefront.ACT_Checkout_Change ($Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView)
+folder 'Checkout'
+begin
+  call microflow Storefront.SUB_Checkout_Update (Form = $Form, View = $View);
+  change $View ("IsChecked" = $View/"IsChecked") refresh;
+end;
+
+/** The guest left the state or phone field: both get their standard notation. */
+create or modify microflow Storefront.ACT_Checkout_Normalize ($Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView)
+folder 'Checkout'
+begin
+  $Phone = call microflow Storefront.SUB_Phone_Format (Phone = $Form/"Phone");
+  change $Form ("Phone" = $Phone, "State" = if $Form/"State" = empty then '' else toUpperCase(trim($Form/"State"))) refresh;
+  call microflow Storefront.ACT_Checkout_Change (Form = $Form, View = $View);
+end;
+
+/** Chooses delivery or pickup, a payment method, a test card or a tip. */
+create or modify microflow Storefront.ACT_Checkout_Choose ($Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView, $Choice: String)
+folder 'Checkout'
+begin
+  change $View (
+    "OrderType" = if $Choice = 'DELIVERY' then Ordering.OrderType.DELIVERY else if $Choice = 'PICKUP' then Ordering.OrderType.PICKUP else $View/"OrderType",
+    "PaymentMethod" = if $Choice = 'CARD' then Ordering.PaymentMethod.CARD else if $Choice = 'APPLE_PAY' then Ordering.PaymentMethod.APPLE_PAY else if $Choice = 'GOOGLE_PAY' then Ordering.PaymentMethod.GOOGLE_PAY else $View/"PaymentMethod",
+    "TestCard" = if $Choice = 'VISA_4242' then Ordering.TestCard.VISA_4242 else if $Choice = 'MASTERCARD_4444' then Ordering.TestCard.MASTERCARD_4444 else if $Choice = 'VISA_0002' then Ordering.TestCard.VISA_0002
+      else if $Choice = 'VISA_9995' then Ordering.TestCard.VISA_9995 else if $Choice = 'AMEX_0005' then Ordering.TestCard.AMEX_0005 else $View/"TestCard",
+    "Tip" = if $Choice = 'NONE' then Ordering.TipOption.NONE else if $Choice = 'TEN' then Ordering.TipOption.TEN else if $Choice = 'FIFTEEN' then Ordering.TipOption.FIFTEEN else if $Choice = 'TWENTY' then Ordering.TipOption.TWENTY else $View/"Tip");
+  call microflow Storefront.ACT_Checkout_Change (Form = $Form, View = $View);
+end;
+
+/** The payment methods or the demo test cards, the chosen one marked. */
+create or modify microflow Storefront.DS_PaymentOptions ($Method: Enum Ordering.PaymentMethod, $Card: Enum Ordering.TestCard, $Group: String) returns List of Storefront.OptionView as $Options
+folder 'Payment'
+begin
+  $Options = create list of Storefront.OptionView;
+  declare $IsCard Boolean = $Method = Ordering.PaymentMethod.CARD;
+  @caption 'Methods?'
+  if $Group = 'METHOD' then
+    $CardMethod = create Storefront.OptionView ("Code" = 'CARD', "Name" = 'Card', "Mode" = 'credit_card', "SubText" = 'simulated — choose a demo test card', "IsSelected" = $IsCard);
+    add $CardMethod to $Options;
+  end if;
+  @caption 'Wallets?'
+  if $Group = 'METHOD' or $Group = 'WALLET' then
+    $Apple = create Storefront.OptionView ("Code" = 'APPLE_PAY', "Name" = 'Apple Pay', "Mode" = 'phone_iphone', "SubText" = 'simulated wallet — always approves', "Hint" = 'Approves', "IsSelected" = $Method = Ordering.PaymentMethod.APPLE_PAY);
+    add $Apple to $Options;
+    $Google = create Storefront.OptionView ("Code" = 'GOOGLE_PAY', "Name" = 'Google Pay', "Mode" = 'account_balance_wallet', "SubText" = 'simulated wallet — always approves', "Hint" = 'Approves', "IsSelected" = $Method = Ordering.PaymentMethod.GOOGLE_PAY);
+    add $Google to $Options;
+  else
+    $Visa = create Storefront.OptionView ("Code" = 'VISA_4242', "Name" = getCaption(Ordering.TestCard.VISA_4242), "Mode" = 'credit_card', "Hint" = 'Approves', "IsSelected" = $IsCard and $Card = Ordering.TestCard.VISA_4242);
+    add $Visa to $Options;
+    $Mastercard = create Storefront.OptionView ("Code" = 'MASTERCARD_4444', "Name" = getCaption(Ordering.TestCard.MASTERCARD_4444), "Mode" = 'credit_card', "Hint" = 'Approves', "IsSelected" = $IsCard and $Card = Ordering.TestCard.MASTERCARD_4444);
+    add $Mastercard to $Options;
+    $Declined = create Storefront.OptionView ("Code" = 'VISA_0002', "Name" = getCaption(Ordering.TestCard.VISA_0002), "Mode" = 'credit_card', "Hint" = 'Declined', "IsDisabled" = true, "IsSelected" = $IsCard and $Card = Ordering.TestCard.VISA_0002);
+    add $Declined to $Options;
+    $Insufficient = create Storefront.OptionView ("Code" = 'VISA_9995', "Name" = getCaption(Ordering.TestCard.VISA_9995), "Mode" = 'credit_card', "Hint" = 'Insufficient funds', "IsDisabled" = true, "IsSelected" = $IsCard and $Card = Ordering.TestCard.VISA_9995);
+    add $Insufficient to $Options;
+    $Timeout = create Storefront.OptionView ("Code" = 'AMEX_0005', "Name" = getCaption(Ordering.TestCard.AMEX_0005), "Mode" = 'credit_card', "Hint" = 'Gateway timeout', "IsDisabled" = true, "IsSelected" = $IsCard and $Card = Ordering.TestCard.AMEX_0005);
+    add $Timeout to $Options;
+  end if;
+  return $Options;
+end;
+
+/** The tip options with their amounts: a percentage of the subtotal after discount. */
+create or modify microflow Storefront.DS_Tips ($View: Storefront.CheckoutView) returns List of Storefront.OptionView as $Options
+folder 'Checkout'
+begin
+  $Options = create list of Storefront.OptionView;
+  $GuestSession = call microflow Ordering.Session_Get ();
+  $CartLines = call microflow Ordering.Cart_Lines (GuestSession = $GuestSession);
+  $Totals = call microflow Ordering.Cart_Totals (GuestSession = $GuestSession, CartLines = $CartLines, OrderType = Ordering.OrderType.DELIVERY);
+  declare $Base Integer = $Totals/"Subtotal" - $Totals/"Discount";
+  $Ten = call microflow Ordering.SUB_Percentage (Cents = $Base, Thousandths = 10000);
+  $Fifteen = call microflow Ordering.SUB_Percentage (Cents = $Base, Thousandths = 15000);
+  $Twenty = call microflow Ordering.SUB_Percentage (Cents = $Base, Thousandths = 20000);
+  $TenText = call microflow Catalog.SUB_Money (Cents = $Ten);
+  $FifteenText = call microflow Catalog.SUB_Money (Cents = $Fifteen);
+  $TwentyText = call microflow Catalog.SUB_Money (Cents = $Twenty);
+  $None = create Storefront.OptionView ("Code" = 'NONE', "Name" = '0 %', "SubText" = '$0.00', "IsSelected" = $View/"Tip" = Ordering.TipOption.NONE);
+  add $None to $Options;
+  $TenOption = create Storefront.OptionView ("Code" = 'TEN', "Name" = '10 %', "SubText" = $TenText, "IsSelected" = $View/"Tip" = Ordering.TipOption.TEN);
+  add $TenOption to $Options;
+  $FifteenOption = create Storefront.OptionView ("Code" = 'FIFTEEN', "Name" = '15 %', "SubText" = $FifteenText, "IsSelected" = $View/"Tip" = Ordering.TipOption.FIFTEEN);
+  add $FifteenOption to $Options;
+  $TwentyOption = create Storefront.OptionView ("Code" = 'TWENTY', "Name" = '20 %', "SubText" = $TwentyText, "IsSelected" = $View/"Tip" = Ordering.TipOption.TWENTY);
+  add $TwentyOption to $Options;
+  return $Options;
+end;
+
+/** The error summary: every message with the field it belongs to. */
+create or modify microflow Storefront.DS_CheckoutErrors ($View: Storefront.CheckoutView) returns List of Storefront.OptionView as $Errors
+folder 'Checkout'
+begin
+  $All = create list of Storefront.OptionView;
+  $Line1 = create Storefront.OptionView ("Code" = 'line1', "Name" = $View/"ErrLine1");
+  add $Line1 to $All;
+  $City = create Storefront.OptionView ("Code" = 'city', "Name" = $View/"ErrCity");
+  add $City to $All;
+  $State = create Storefront.OptionView ("Code" = 'state', "Name" = $View/"ErrState");
+  add $State to $All;
+  $Zip = create Storefront.OptionView ("Code" = 'zip', "Name" = $View/"ErrZip");
+  add $Zip to $All;
+  $Name = create Storefront.OptionView ("Code" = 'name', "Name" = $View/"ErrName");
+  add $Name to $All;
+  $Email = create Storefront.OptionView ("Code" = 'email', "Name" = $View/"ErrEmail");
+  add $Email to $All;
+  $Phone = create Storefront.OptionView ("Code" = 'phone', "Name" = $View/"ErrPhone");
+  add $Phone to $All;
+  $Errors = filter $All where $currentObject/"Name" != empty and $currentObject/"Name" != '';
+  return $Errors;
+end;
+
+/** The order of this session that is being paid right now, or a new one from the cart. Holds the lock of the session, so that a double click gives one order. */
+create or modify microflow Storefront.SUB_Checkout_PlaceOrder ($GuestSession: Ordering.GuestSession) returns Ordering.PizzaOrder as $PizzaOrder
+folder 'Checkout'
+begin
+  call java action Ordering.LockRow (Target = $GuestSession);
+  retrieve $Pending from Ordering.PizzaOrder where [Status = 'PAYMENT_PENDING' and Ordering.OrderAccess_PizzaOrder/Ordering.OrderAccess[HasPlaced = true()]/Ordering.OrderAccess_GuestSession = $GuestSession] first;
+  @caption 'Payment already running?'
+  if $Pending != empty then
+    return $Pending;
+  end if;
+  $CartLines = call microflow Ordering.Cart_Lines (GuestSession = $GuestSession);
+  @caption 'Paid in the meantime?'
+  if $CartLines = empty then
+    return empty;
+  end if;
+  $Number = call microflow Ordering.SUB_NextOrderNumber ();
+  $PizzaOrder = call microflow Ordering.Order_Create (GuestSession = $GuestSession, CartLines = $CartLines, Source = Ordering.OrderSource.GUEST, OrderNumber = $Number, CommitHash = empty, PlacedAt = [%CurrentDateTime%], IsSeed = false);
+  call microflow Ordering.Session_GrantAccess (GuestSession = $GuestSession, PizzaOrder = $PizzaOrder, HasPlaced = true);
+  call microflow Simulation.Payment_Start (PizzaOrder = $PizzaOrder, PaymentMethod = $GuestSession/"PaymentMethod", TestCard = $GuestSession/"TestCard", StartedAt = [%CurrentDateTime%]);
+  return $PizzaOrder;
+end;
+
+/** Execute Order --force: checks everything once more, places the order and opens the payment sheet. */
+create or modify microflow Storefront.ACT_Checkout_Execute ($Ui: Storefront.Ui, $Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView)
+folder 'Checkout'
+begin
+  change $View ("IsChecked" = true, "CheckCount" = $View/"CheckCount" + 1);
+  call microflow Storefront.SUB_Checkout_Update (Form = $Form, View = $View);
+  change $View ("ErrorCount" = $View/"ErrorCount") refresh;
+  declare $HasCard Boolean = $View/"PaymentMethod" != Ordering.PaymentMethod.CARD or $View/"TestCard" != empty;
+  @caption 'Anything wrong?'
+  if $View/"ErrorCount" > 0 or $View/"ProblemText" != '' or not($HasCard) or ($View/"IsDelivery" and ($View/"IsBelowMinimum" or $View/"IsZoneOut")) then
+    return;
+  end if;
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  $PizzaOrder = call microflow Storefront.SUB_Checkout_PlaceOrder (GuestSession = $GuestSession);
+  @caption 'Nothing left to order?'
+  if $PizzaOrder = empty then
+    call microflow Storefront.ACT_Checkout_Empty ();
+    return;
+  end if;
+  change $Ui ("OrderNumber" = $PizzaOrder/"OrderNumber", "Overlay" = 'pay', "Dialog" = '') refresh;
+end;

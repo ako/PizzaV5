@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    {{unsupportedbrowser}}
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#131313" />
+    <meta name="description" content="Order real pizza in a developer's language. A demo: payments, kitchen and delivery are simulated." />
+    <title>Git Pizza MxDev — Architect Your Perfect Crust</title>
+    <link rel="icon" href="/img/brand/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/img/brand/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/img/brand/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    {{themecss}}
+    {{manifest}}
+  </head>
+
+  <body>
+    <noscript>
+      You need to enable JavaScript to run this app.
+    </noscript>
+    <div id="root"></div>
+    <script src="js/gitpizza.js?{{cachebust}}"></script>
+    <script src="dist/index.js?{{cachebust}}" type="module"></script>
+    <script>  
+      if (!document.cookie || !document.cookie.match(/(^|;) *originURI=/gi)) {
+        const url = new URL(window.location.href);
+        const subPath = url.pathname.substring(0, url.pathname.lastIndexOf("/"));
+      
+        document.cookie = `originURI=${subPath}/login.html${window.location.protocol === "https:" ? ";SameSite=None;Secure" : ""}`;
+      }
+    </script>
+  </body>
+</html>

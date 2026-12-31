@@ -1,0 +1,51 @@
+<mx-snippet name="Storefront.CartPanel" params="$Ui: Storefront.Ui"><mx-view data="$Ui"><div class="scr-05">
+<div class="scrim drawer-scrim" on:click="call microflow Storefront.ACT_Cart_Close(Ui = $currentObject)"></div>
+<aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-t">
+<div class="drawer-head"><div class="between nowrap"><div class="row nowrap"><span class="ms c-green" aria-hidden="true">inventory_2</span><div><h2 class="t-h2 c-primary" id="cart-t">MANIFEST.LOCK <span class="sr-only">— your cart</span></h2>
+  <div class="t-small c-muted"><span class="c-green" if="@CartCount = 1">1 DEPENDENCY INSTALLED</span><span class="c-green" if="@CartCount > 1">{{CartCount}} DEPENDENCIES INSTALLED</span><span if="@CartCount = 0">0 DEPENDENCIES INSTALLED</span></div></div></div>
+  <button class="btn btn-ghost btn-sm" type="button" data-close="true" aria-label="Close cart" on:click="call microflow Storefront.ACT_Cart_Close(Ui = $currentObject)"><span class="ms sm" aria-hidden="true">close</span>[x] SIGINT</button></div></div>
+<div class="drawer-body center" if="@CartCount = 0"><div class="empty-art"><img class="illus" src="/img/illustrations/empty-cart.png" alt=""/></div><h3 class="t-h3 mt-16">MANIFEST.LOCK is empty</h3><p class="t-small c-muted"><span class="cm">// No dependencies installed. Import a module from the menu to start a build.</span></p></div>
+<div class="drawer-foot" if="@CartCount = 0"><a class="btn btn-primary btn-block btn-lg" href="/p/menu/pizzas" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')"><span class="ms" aria-hidden="true">terminal</span>git checkout menu</a></div>
+<mx-view data="microflow Storefront.DS_Cart(Ui = $Ui)" if="@CartCount > 0">
+<div class="drawer-body">
+  <div class="cline" for="microflow Storefront.DS_CartLines(Ui = $Ui)" class:="if @IsAvailable then '' else 'unavail'">
+    <div class="cline-top"><div class="img-frame"><img src="/img/products/{{ImageFile}}" alt="{{ImageAlt}}" loading="lazy"/></div>
+      <div><div class="nm">{{Name}}</div><div class="t-micro c-muted">{{RealName}} · {{Path}}</div><div class="mods">{{Mods}}</div><div class="t-micro c-muted mt-8">Allergens: {{Allergens}}</div>
+        <div class="field-error mt-8" if="not(@IsAvailable)"><span class="ms sm" aria-hidden="true">error</span>{{Problem}}</div></div>
+      <div class="amt"><div class="price">{{AmountText}}</div><div class="t-micro c-muted">{{UnitText}}/unit</div></div></div>
+    <div class="between"><div class="stepper" role="group" aria-label="Quantity of {{Name}}"><span class="lbl">instances:</span><button type="button" aria-label="Decrease quantity" title="{{Name}}: one less" disabled:="if @Quantity &lt;= 1 then 'disabled' else ''" on:click="call microflow Storefront.ACT_Cart_Step(Ui = $Ui, Position = $currentObject/Position, Step = -1)">−</button><span class="val">{{Quantity}}</span><button type="button" aria-label="Increase quantity" title:="if @CanAdd then 'One more' else if @Quantity >= 10 then 'The maximum per line is 10.' else 'A manifest can hold at most 30 items.'" disabled:="if @CanAdd then '' else 'disabled'" on:click="call microflow Storefront.ACT_Cart_Step(Ui = $Ui, Position = $currentObject/Position, Step = 1)">+</button></div>
+      <div class="row tight"><a if="@IsPizza" class="btn btn-ghost btn-sm" href="/p/cart/{{Position}}" aria-label="Edit {{Name}}" on:click="call nanoflow Storefront.NF_Go_EditLine(Line = $currentObject/Position)"><span class="ms sm" aria-hidden="true">tune</span>edit</a><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove {{Name}} from cart" on:click="call microflow Storefront.ACT_Cart_Remove(Ui = $Ui, Position = $currentObject/Position)"><span class="ms sm" aria-hidden="true">delete</span>rm</button></div></div>
+  </div>
+  <div class="coupon"><div class="field-label"><span>$ coupon --apply</span></div>
+    <div if="@CouponCode != empty"><div class="between"><span class="c-primary strong">{{CouponCode}}</span><span class="badge st-deployed" if="@IsCouponApplied"><span class="ms sm" aria-hidden="true">verified</span>{{CouponBadge}}</span><span class="badge st-staged" if="not(@IsCouponApplied)">NOT_APPLIED</span></div>
+      <div class="t-small mt-8 c-green" if="@IsCouponApplied">&gt;&gt; {{CouponMessage}}</div><div class="t-small mt-8 c-warn" if="not(@IsCouponApplied)">{{CouponMessage}}</div>
+      <div class="t-micro c-muted mt-8" if="not(@IsCouponApplied)">The code stays attached and applies automatically once the condition is met. It does not block your order.</div>
+      <div class="row tight"><button type="button" class="btn btn-ghost btn-sm mt-8" aria-label="Remove coupon {{CouponCode}}" on:click="call microflow Storefront.ACT_Coupon_Remove(Ui = $Ui)">rm coupon</button><button type="button" class="btn btn-ghost btn-sm mt-8" aria-label="Replace coupon {{CouponCode}}" on:click="call nanoflow Storefront.NF_Coupon_Replace(Ui = $Ui)">replace</button></div></div>
+    <mx-view data="$Ui"><div class="coupon-form" class:="if @IsCouponFormOpen then 'open' else ''"><mx-raw>textbox couponCode (Attribute: "CouponInput", Placeholder: 'CODE', SubmitBehaviour: WhileEditing, OnEnterKeyPress: call microflow Storefront.ACT_Coupon_Apply(Ui = $currentObject))</mx-raw><button type="button" class="btn btn-secondary" aria-label="Apply coupon" on:click="call microflow Storefront.ACT_Coupon_Apply(Ui = $currentObject)">APPLY</button></div>
+      <div class="field-error mt-8" role="alert" if="@CouponError != empty and @CouponError != ''"><span class="ms sm" aria-hidden="true">error</span>{{CouponError}}</div></mx-view>
+  </div>
+  <div class="field-error" role="alert" if="@IsBlocked"><span class="ms sm" aria-hidden="true">error</span>{{BlockReason}}</div>
+  <div class="notice warn" if="@HintKind = 'warn'"><span class="ms" aria-hidden="true">warning</span><div>Delivery minimum is $15.00. Add {{Hint}} more, or choose pickup at checkout.</div></div>
+  <div class="notice info" if="@HintKind = 'info'"><span class="ms" aria-hidden="true">local_shipping</span><div>Add {{Hint}} more for <code>FREE_DISPATCH</code> (free delivery from $40.00).</div></div>
+  <div class="notice success" if="@HintKind = 'success'"><span class="ms" aria-hidden="true">local_shipping</span><div><code>FREE_DISPATCH</code> unlocked: delivery is free for this order.</div></div>
+  <button type="button" class="btn btn-danger btn-sm self-start" aria-label="Empty the cart" on:click="call nanoflow Storefront.NF_Dialog(Ui = $Ui, Dialog = 'clear')"><span class="ms sm" aria-hidden="true">delete_sweep</span>CLEAR (rm -rf)</button>
+</div>
+<div class="drawer-foot">
+  <div class="sum-row"><span class="lbl">Dependencies Subtotal</span><span>{{SubtotalText}}</span></div>
+  <div class="sum-row discount" if="@HasDiscount"><span class="lbl">Coupon Subsidy ({{CouponCode}})</span><span>{{DiscountText}}</span></div>
+  <div class="sum-row"><span class="lbl">Pipeline Transit Fee</span><span class="c-muted">calculated at checkout</span></div>
+  <div class="sum-row"><span class="lbl">SALES_TAX</span><span class="c-muted">calculated at checkout</span></div>
+  <div class="sum-total"><div><div class="t-label">EXEC_TOTAL_OUTPUT</div><div class="t-micro c-muted mt-8">before delivery fee, tax and tip</div></div><div class="t-price-lg c-primary">{{TotalText}}</div></div>
+  <a if="not(@IsBlocked)" class="btn btn-primary btn-block btn-lg mt-16" href="/p/checkout" aria-label="Go to checkout" on:click="show page Storefront.Checkout"><span class="ms" aria-hidden="true">rocket_launch</span>PROCEED TO ./checkout.yml</a>
+  <button if="@IsBlocked" type="button" class="btn btn-primary btn-block btn-lg mt-16" disabled="disabled" aria-label="Go to checkout. {{BlockReason}}" title="{{BlockReason}}"><span class="ms" aria-hidden="true">rocket_launch</span>PROCEED TO ./checkout.yml</button>
+</div>
+</mx-view>
+</aside>
+<div if="@Dialog = 'clear'" class="over-drawer"><div class="scrim" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')"></div><div class="modal dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-clear"><div class="modal-head"><span class="ms c-error" aria-hidden="true">delete_sweep</span><h2 class="t-h3" id="dlg-clear">rm -rf MANIFEST.LOCK?</h2></div><div class="modal-body t-small c-secondary">This removes all {{CartCount}} items and the coupon from your cart.</div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="true" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')">Cancel</button><button type="button" class="btn btn-danger-strong" data-autofocus="true" aria-label="Empty the cart" on:click="call microflow Storefront.ACT_Cart_Clear(Ui = $currentObject)">rm -rf</button></div></div></div>
+</div></mx-view></mx-snippet>
+
+<mx-page name="Storefront.Cart" title="Cart — Git Pizza MxDev" url="cart"><mx-view data="microflow Storefront.DS_Ui_Cart()"><div class="screen has-bottom-nav scr-05">
+<mx-call snippet="Storefront.ShellTop" params="Ui = $currentObject"/>
+<div class="layout"><mx-call snippet="Storefront.ShellSidebar" params="Ui = $currentObject"/><main id="main" class="content" tabindex="-1"><div class="page backdrop-hint" aria-hidden="true"><h1 class="t-display">Build Your Instance</h1><p class="c-muted">./menu.ts</p></div></main></div>
+<mx-call snippet="Storefront.ShellBottom" params="Ui = $currentObject"/>
+</div></mx-view></mx-page>

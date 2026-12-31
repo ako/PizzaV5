@@ -1,0 +1,102 @@
+mdl 1;
+
+-- View models of the shop: what a guest's browser gets to see. Nothing here is stored.
+
+create or modify module role Storefront.Guest description 'Uses the shop without an account';
+
+/** The state of one screen: navigation, cart badge, open panels, search and connection. Every screen has exactly one. */
+create or modify non-persistent entity Storefront.Ui (
+  "Screen": String(20), "CartCount": Integer default 0, "CartLabel": String(60), "StoreLine": String(200), "SessionKey": String(40),
+  "HasOrder": Boolean default false, "OrderCode": String(20), "OrderStatus": Enum Ordering.OrderStatus,
+  "Overlay": String(20), "Dialog": String(20), "InfoCode": String(10), "InfoQuantity": Integer default 1,
+  "IsCategoriesOpen": Boolean default true, "IsDeploymentsOpen": Boolean default false,
+  "MenuCategory": String(20), "SearchText": String(60), "Query": String(60), "IsVegetarianOnly": Boolean default false, "IsVeganOnly": Boolean default false, "IsSpicyOnly": Boolean default false,
+  "CouponInput": String(30), "CouponError": String(200), "IsCouponFormOpen": Boolean default false, "OpenedAt": DateTime, "IsMissing": Boolean default false, "ModuleKey": String(40), "LinePosition": Integer default 0, "OrderNumber": Integer default 0, "MissingPath": String(200), "FailedPolls": Integer default 0, "IsOffline": Boolean default false
+);
+/** A short message in the corner of the screen. */
+create or modify non-persistent entity Storefront.Toast (
+  "Kind": String(10), "Icon": String(30), "Text": String(300), "Link": String(20), "LinkText": String(60), "DurationMs": Integer default 4000, "Sequence": Integer default 0, "IsOpen": Boolean default true
+);
+create or modify association Storefront.Toast_Ui from Storefront.Toast to Storefront.Ui;
+
+/** A line of the cart or of an order, as text. Position finds the line again within the session or order. */
+create or modify non-persistent entity Storefront.LineView (
+  "Position": Integer default 0, "OrderNumber": Integer default 0, "ProductCode": String(10), "Name": String(80), "RealName": String(80), "Path": String(100), "ImageFile": String(100), "ImageAlt": String(200),
+  "SizeLabel": String(40), "Mods": String(1000), "Allergens": String(500), "Quantity": Integer default 1, "UnitText": String(20), "AmountText": String(20),
+  "IsPizza": Boolean default false, "IsAvailable": Boolean default true, "Problem": String(200), "CanAdd": Boolean default true
+);
+/** The cart: totals, coupon and what still stands in the way of checkout. */
+create or modify non-persistent entity Storefront.CartView (
+  "ItemCount": Integer default 0, "InstalledText": String(60), "SubtotalText": String(20), "DiscountText": String(20), "TotalText": String(20), "HasDiscount": Boolean default false,
+  "CouponCode": String(30), "CouponMessage": String(200), "IsCouponApplied": Boolean default false, "CouponBadge": String(60),
+  "Hint": String(200), "HintKind": String(10), "BlockReason": String(200), "IsBlocked": Boolean default false
+);
+/** One category tab of the menu. */
+create or modify non-persistent entity Storefront.TabView ("Code": String(20), "FileName": String(40), "Name": String(60), "Icon": String(40), "ProductCount": Integer default 0, "IsActive": Boolean default false);
+/** Products that match a search or filter, for the count and the empty state. */
+create or modify non-persistent entity Storefront.MenuView ("ResultText": String(200), "ResultCount": Integer default 0, "IsSearch": Boolean default false, "IsFiltered": Boolean default false, "FileName": String(40), "AllergenNotice": String(1000), "ProductCount": Integer default 0);
+/** The figures and terminal lines of the home page. Html attributes hold rows of pixels or icons, built from counts only. */
+create or modify non-persistent entity Storefront.HomeView (
+  "ModulesLine": String(100), "SoldOutLine": String(100), "ReadyLine": String(150),
+  "OrdersText": String(10), "OrdersHtml": String(2000), "PixelNote": String(30), "OrdersLabel": String(100), "AverageText": String(10), "HasAverage": Boolean default false, "AverageLabel": String(150),
+  "LoadText": String(10), "PercentText": String(10), "OvensHtml": String(4000), "LoadLabel": String(150), "IsHeavy": Boolean default false, "CourierText": String(10), "CouriersHtml": String(4000), "CouriersLabel": String(100)
+);
+/** The configurator: the pizza as chosen so far, with its price and texts. */
+create or modify non-persistent entity Storefront.Builder (
+  "ProductCode": String(10), "Name": String(80), "RealName": String(80), "Path": String(120), "LiveTag": String(80), "Description": String(1000), "ImageFile": String(100), "ImageAlt": String(200),
+  "Size": Enum Catalog.ProductSize, "Crust": String(10), "Sauce": String(10), "Cheese": String(10), "Extras": String(200) default '|', "Removed": String(400) default '|', "Quantity": Integer default 1,
+  "LinePosition": Integer default 0, "IsOrderable": Boolean default true, "IsAvailable": Boolean default true, "IsCrustFixed": Boolean default false, "CrustName": String(80), "MaxExtras": Integer default 5, "ExtraCount": Integer default 0,
+  "SizeNotice": String(300), "ExtraPrices": String(200), "BadgesHtml": String(2000), "ManifestHtml": String(unlimited), "AllergenText": String(500), "IsVegetarian": Boolean default false, "IsVegan": Boolean default false,
+  "UnitText": String(20), "TotalText": String(20), "IsManifestOpen": Boolean default false
+);
+/** An option, extra, size, ingredient or price row in the configurator. */
+create or modify non-persistent entity Storefront.OptionView (
+  "Code": String(40), "Name": String(120), "SubText": String(200), "Hint": String(300), "PriceText": String(20), "IsSelected": Boolean default false, "IsDisabled": Boolean default false, "Mode": String(40)
+);
+/** What the guest types in the checkout form. Only the guest changes it, so that an answer of the server never overwrites typing. */
+create or modify non-persistent entity Storefront.CheckoutForm (
+  "Line1": String(80), "Line2": String(80), "City": String(60), "State": String(2), "Zip": String(5), "Notes": String(140), "Name": String(80), "Email": String(120), "Phone": String(30)
+);
+/** The rest of the checkout: choices, errors, zone check and amounts. */
+create or modify non-persistent entity Storefront.CheckoutView (
+  "OrderType": Enum Ordering.OrderType default 'DELIVERY', "PaymentMethod": Enum Ordering.PaymentMethod default 'CARD', "TestCard": Enum Ordering.TestCard, "Tip": Enum Ordering.TipOption default 'FIFTEEN',
+  "IsDelivery": Boolean default true, "IsChecked": Boolean default false, "CheckCount": Integer default 0, "ErrorCount": Integer default 0,
+  "ErrLine1": String(100), "ErrCity": String(100), "ErrState": String(100), "ErrZip": String(100), "ErrName": String(100), "ErrEmail": String(100), "ErrPhone": String(100),
+  "IsZoneOk": Boolean default false, "IsZoneOut": Boolean default false, "ZoneText": String(300), "ZoneTitle": String(100), "ZoneStyle": String(60), "EtaText": String(60), "ReadyText": String(20),
+  "IsBelowMinimum": Boolean default false, "MinimumText": String(200), "ProblemText": String(300),
+  "SubtotalText": String(20), "HasDiscount": Boolean default false, "DiscountText": String(20), "CouponCode": String(30), "CouponText": String(300), "IsCouponApplied": Boolean default false,
+  "FeeText": String(20), "FeeNote": String(60), "TaxText": String(20), "TipLabel": String(40), "TipText": String(20), "TotalText": String(20)
+);
+/** The payment sheet of an order. */
+create or modify non-persistent entity Storefront.PaymentView (
+  "OrderNumber": Integer default 0, "Heading": String(100), "Mode": String(20), "PaymentMethod": Enum Ordering.PaymentMethod default 'CARD', "TestCard": Enum Ordering.TestCard,
+  "Icon": String(30), "IconClass": String(20), "Title": String(100), "TotalText": String(20), "MethodText": String(40), "AttemptNumber": Integer default 0, "AttemptText": String(200), "AttemptLabel": String(60), "AttemptsHtml": String(300),
+  "ProgressHtml": String(300), "FailureText": String(300)
+);
+/** An order as its guest sees it. The browser cannot change it. */
+create or modify non-persistent entity Storefront.OrderView (
+  "OrderNumber": Integer default 0, "OrderCode": String(20), "Hash": String(10), "Commit": String(10), "Status": Enum Ordering.OrderStatus, "StatusCode": String(30), "StatusClass": String(20), "StatusPlain": String(60),
+  "IsDelivery": Boolean default true, "TypeText": String(20), "PlacedText": String(30), "IsFinal": Boolean default false, "IsUnpaid": Boolean default false, "IsCancelled": Boolean default false, "Stage": Integer default 0,
+  "BannerKind": String(20), "BannerIcon": String(30), "BannerTitle": String(120), "BannerText": String(500), "CanRetry": Boolean default false,
+  "RollbackMode": String(20), "RollbackText": String(200), "DialogText": String(300),
+  "DetailKind": String(20), "DetailText": String(200), "DetailPercent": Integer default 0, "FillStyle": String(60),
+  "HasEta": Boolean default false, "EtaSeconds": Integer default 0, "EtaText": String(20), "EtaClock": String(40), "ReadyLabel": String(60), "ReadyText": String(200), "ReadyNote": String(200), "RefreshedAt": String(30),
+  "IsMapLive": Boolean default false, "MapBadge": String(20), "HasMapNote": Boolean default false, "HasCourier": Boolean default false, "IsCourierOnMap": Boolean default false, "CourierStyle": String(60),
+  "CourierHandle": String(60), "CourierText": String(200), "CourierIcon": String(40), "CourierStatus": String(60), "DestinationName": String(100), "DistanceText": String(20),
+  "SubtotalText": String(20), "HasDiscount": Boolean default false, "DiscountLabel": String(60), "DiscountText": String(20), "FeeText": String(60), "TaxText": String(20), "TipLabel": String(40), "TipText": String(20), "TotalText": String(20),
+  "PaymentText": String(60), "PaymentStatus": String(20), "PaymentClass": String(20), "TransactionText": String(120), "TransactionCode": String(80), "PaidText": String(40), "RefundText": String(300), "ContactName": String(80), "ContactEmail": String(120), "ContactPhone": String(30),
+  "AddressText": String(200), "CityText": String(120), "NotesText": String(200), "TrackPath": String(60), "QueuePosition": Integer default 0, "OvenText": String(100),
+  "ProgressStyle": String(60), "StoreName": String(100), "StoreAddress": String(200), "StorePhone": String(30)
+);
+/** A stage of the pipeline, or a row of the status history. */
+create or modify non-persistent entity Storefront.StageView (
+  "Position": Integer default 0, "Label": String(40), "SubText": String(80), "Icon": String(30), "ClassName": String(40), "TimeText": String(20), "IsCurrent": Boolean default false, "Plain": String(60)
+);
+/** A line of an order log. */
+create or modify non-persistent entity Storefront.LogView ("TimeText": String(20), "Tag": String(20), "TagClass": String(20), "Message": String(500));
+/** The lookup form. */
+create or modify non-persistent entity Storefront.LookupForm ("OrderCode": String(20), "Email": String(120), "ErrOrder": String(100), "ErrEmail": String(100), "Problem": String(300), "ProblemTitle": String(60), "CheckCount": Integer default 0);
+/** The unexpected-error screen. */
+create or modify non-persistent entity Storefront.ErrorView ("Path": String(60), "Incident": String(40), "FooterText": String(100));
+/** The details of the store for the footer, the checkout and the allergen notice. */
+create or modify non-persistent entity Storefront.StoreView ("Name": String(100), "Address": String(200), "Phone": String(30), "AllergenNotice": String(1000));

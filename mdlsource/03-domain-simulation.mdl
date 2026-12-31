@@ -1,0 +1,63 @@
+mdl 1;
+
+-- The simulated world behind the shop: ovens, couriers, customers and the clock.
+
+create module Simulation;
+create or modify module role Simulation.Guest description 'Reads the estimates and aggregates of the simulation';
+
+/** Speed of the simulated world: 1, 2, 5 or 10. All durations are divided by it. */
+create or modify constant Simulation.SpeedFactor ( Type: Integer, DefaultValue: 1 );
+/** When true, every start of the app restores the demo data. */
+create or modify constant Simulation.ResetOnStartup ( Type: Boolean, DefaultValue: false );
+
+create or modify enumeration Simulation.CourierStatus (
+  "AVAILABLE" 'Available', "TO_STORE" 'On the way to the store', "AT_STORE" 'At the store', "DELIVERING" 'Delivering your order', "RETURNING" 'Returning', "OFF_DUTY" 'Off duty'
+);
+create or modify enumeration Simulation.EventType ("RESET" 'Reset', "ORDER_SPAWNED" 'Order spawned', "PICKUP_COMPLETED" 'Pickup completed', "HOUSEKEEPING" 'Housekeeping');
+
+create or modify persistent entity Simulation.Oven (
+  "Code": String(10) not null, "DisplayName": String(40), "TargetTemperature": Integer default 850, "IsOnline": Boolean default true, "SlotCount": Integer default 3, "SortOrder": Integer default 0
+);
+create or modify persistent entity Simulation.Courier (
+  "Code": String(10) not null, "Handle": String(60), "FullName": String(60), "Vehicle": String(40), "Plate": String(20), "Icon": String(40),
+  "Status": Enum Simulation.CourierStatus default 'AVAILABLE', "AvailableSince": DateTime, "NextStepAt": DateTime
+) index ("Status", "AvailableSince");
+/** A fictional customer the traffic generator orders for. */
+create or modify persistent entity Simulation.SimulatedCustomer (
+  "Name": String(80), "Email": String(120), "Phone": String(30), "Line1": String(100), "Line2": String(100), "Zip": String(10), "SortOrder": Integer default 0
+);
+/** The state of the simulated world: one row. */
+create or modify persistent entity Simulation.WorldState (
+  "LastResetAt": DateTime, "LastResetBy": String(20), "NextResetAt": DateTime, "NextSpawnAt": DateTime, "NextHousekeepingAt": DateTime
+);
+create or modify persistent entity Simulation.SimulationEvent ("EventType": Enum Simulation.EventType, "Message": String(300), "OccurredAt": DateTime);
+
+create or modify association Simulation.Courier_PizzaOrder from Simulation.Courier to Ordering.PizzaOrder;
+
+/** A row of resources/seed/orders.json: an order as it stood when the demo data was captured. */
+create or modify non-persistent entity Simulation.SeedOrder (
+  "OrderNumber": Integer, "CommitHash": String(7), "PlacedAt": DateTime, "AgeSeconds": Integer default 0, "OrderType": Enum Ordering.OrderType, "Status": Enum Ordering.OrderStatus,
+  "LastStatus": Enum Ordering.OrderStatus, "Source": Enum Ordering.OrderSource, "ContactName": String(80), "ContactEmail": String(120), "ContactPhone": String(30),
+  "Line1": String(100), "Line2": String(100), "Zip": String(10), "Notes": String(200), "CouponCode": String(30), "Tip": Enum Ordering.TipOption,
+  "PaymentMethod": Enum Ordering.PaymentMethod, "TestCard": Enum Ordering.TestCard, "CancelledBy": Enum Ordering.CancelledBy, "CancelReason": String(200), "InternalNote": String(200)
+);
+create or modify non-persistent entity Simulation.SeedLine (
+  "OrderNumber": Integer, "ProductCode": String(10), "Size": Enum Catalog.ProductSize, "Quantity": Integer default 1,
+  "Crust": String(10), "Sauce": String(10), "Cheese": String(10), "Extras": String(200) default '|', "Removed": String(400) default '|'
+);
+/** How long an order still takes, and what it is waiting for. */
+create or modify non-persistent entity Simulation.Estimate (
+  "RemainingSeconds": Integer default 0, "ReadySeconds": Integer default 0, "QueuePosition": Integer default 0, "BakePercent": Integer default 0, "RoutePercent": Integer default 0,
+  "StageSecondsLeft": Integer default 0, "DistanceLeft": Decimal default 0
+);
+/** Load of the kitchen: occupied slots of the ovens that are online. */
+create or modify non-persistent entity Simulation.KitchenLoad ("OvensOnline": Integer default 0, "OvenCount": Integer default 0, "OccupiedSlots": Integer default 0, "SlotCount": Integer default 0, "Percent": Integer default 0);
+
+/** The four figures on the home page. */
+create or modify non-persistent entity Simulation.Kpis ("DeployedToday": Integer default 0, "AveragePipeline": String(10), "SlotsBusy": Integer default 0, "SlotCount": Integer default 0, "LoadPercent": Integer default 0, "CourierCount": Integer default 0, "IsKitchenHeavy": Boolean default false, "CouriersOnDuty": Integer default 0);
+/** Pipeline time of every completed order, from payment to completion. */
+create or modify view entity Simulation.PipelineTime ("CompletedAt": DateTime, "Seconds": Integer) as (
+  select o.CompletedAt as CompletedAt, datediff(second, o.PaidAt, o.CompletedAt) as Seconds
+  from Ordering.PizzaOrder as o
+  where o.CompletedAt is not null and o.PaidAt is not null
+);

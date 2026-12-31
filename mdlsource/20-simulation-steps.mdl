@@ -1,0 +1,370 @@
+mdl 1;
+
+-- What happens by itself: payments, ovens, quality check, couriers and pickups.
+-- Durations are those at speed 1; Simulation.SpeedFactor divides them.
+
+/** The moment a step that takes this many seconds ends, at the configured speed. */
+create or modify microflow Simulation.SUB_After ($Start: DateTime, $Seconds: Decimal) returns DateTime as $End
+folder 'Clock'
+begin
+  return addMilliseconds($Start, round($Seconds * 1000 div max(1, @Simulation.SpeedFactor)));
+end;
+
+/** The moment a due step counts from: the planned moment when the clock is on time, else now. Keeps a chain of steps from drifting. */
+create or modify microflow Simulation.SUB_StepTime ($PlannedAt: DateTime) returns DateTime as $Moment
+folder 'Clock'
+begin
+  return if $PlannedAt != empty and $PlannedAt <= [%CurrentDateTime%] and secondsBetween($PlannedAt, [%CurrentDateTime%]) < 3 then $PlannedAt else [%CurrentDateTime%];
+end;
+
+/** A duration as mm:ss. */
+create or modify microflow Simulation.SUB_MinutesSeconds ($Seconds: Integer) returns String as $Text
+folder 'Clock'
+begin
+  declare $Whole Integer = max(0, $Seconds);
+  return formatDecimal(floor($Whole div 60), '00') + ':' + formatDecimal($Whole mod 60, '00');
+end;
+
+/** The number of queued orders that were queued no later than this one. */
+create or modify microflow Simulation.Order_QueuePosition ($PizzaOrder: Ordering.PizzaOrder) returns Integer as $Position
+folder 'Estimates'
+begin
+  retrieve $Ahead from Ordering.PizzaOrder where [Status = 'QUEUED' and QueuedAt <= $PizzaOrder/QueuedAt];
+  $Position = count $Ahead;
+  return max(1, $Position);
+end;
+
+-- ---------------------------------------------------------------- payments
+
+/** Starts a payment attempt for an order that waits for payment. Returns false when an attempt is already being processed or the order is no longer payable. */
+create or modify microflow Simulation.Payment_Start ($PizzaOrder: Ordering.PizzaOrder, $PaymentMethod: Enum Ordering.PaymentMethod, $TestCard: Enum Ordering.TestCard, $StartedAt: DateTime) returns Boolean as $IsStarted
+folder 'Payments'
+begin
+  $Current = call microflow Ordering.Order_Lock (PizzaOrder = $PizzaOrder);
+  retrieve $Attempts from Ordering.PaymentAttempt where [Ordering.PaymentAttempt_PizzaOrder = $Current];
+  $AttemptCount = count $Attempts;
+  declare $IsFirst Boolean = $Current/"Status" = Ordering.OrderStatus.PAYMENT_PENDING and $AttemptCount = 0;
+  declare $IsRetry Boolean = $Current/"Status" = Ordering.OrderStatus.PAYMENT_FAILED and $AttemptCount < 3;
+  @caption 'Payable?'
+  if not($IsFirst or $IsRetry) then
+    return false;
+  end if;
+  declare $IsTimeout Boolean = $PaymentMethod = Ordering.PaymentMethod.CARD and $TestCard = Ordering.TestCard.AMEX_0005;
+  $DueAt = call microflow Simulation.SUB_After (Start = $StartedAt, Seconds = if $IsTimeout then 10 else 3);
+  declare $Label String = if $PaymentMethod = Ordering.PaymentMethod.CARD then getCaption($TestCard) else getCaption($PaymentMethod);
+  $Attempt = create Ordering.PaymentAttempt ("AttemptNumber" = $AttemptCount + 1, "Method" = $PaymentMethod, "TestCard" = if $PaymentMethod = Ordering.PaymentMethod.CARD then $TestCard else empty,
+    "Label" = $Label, "Amount" = $Current/"Total", "StartedAt" = $StartedAt, "DueAt" = $DueAt, Ordering.PaymentAttempt_PizzaOrder = $Current);
+  change $Current ("PaymentLabel" = $Label);
+  commit $Attempt;
+  commit $Current;
+  @caption 'Retry?'
+  if $IsRetry then
+    call microflow Ordering.Order_ChangeStatus (PizzaOrder = $Current, ToStatus = Ordering.OrderStatus.PAYMENT_PENDING, ChangedAt = $StartedAt, NextStepAt = empty, Actor = 'guest');
+    call microflow Ordering.Order_Log (PizzaOrder = $Current, LoggedAt = $StartedAt, Level = Ordering.LogLevel.INFO, Tag = 'PAYMENT', Message = 'Retrying payment (attempt ' + toString($AttemptCount + 1) + ' of 3)…', IsCustomerVisible = true);
+  end if;
+  return true;
+end;
+
+/** The payment went through: the order is paid and joins the kitchen queue. The cart it came from is emptied. */
+create or modify microflow Simulation.SUB_Payment_Succeed ($PizzaOrder: Ordering.PizzaOrder, $Attempt: Ordering.PaymentAttempt, $DecidedAt: DateTime)
+folder 'Payments'
+begin
+  $Code = call java action Ordering.RandomHex (Length = 12);
+  change $Attempt ("Status" = Ordering.AttemptStatus.SUCCEEDED, "TransactionId" = 'txn_sim_' + $Code, "DecidedAt" = $DecidedAt);
+  commit $Attempt;
+  change $PizzaOrder ("PaymentStatus" = Ordering.PaymentStatus.PAID, "PaidAt" = $DecidedAt, "TransactionId" = 'txn_sim_' + $Code);
+  $StartsAt = call microflow Simulation.SUB_After (Start = $DecidedAt, Seconds = 20);
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.QUEUED, ChangedAt = $DecidedAt, NextStepAt = $StartsAt, Actor = 'sim/payment-gateway');
+  $Position = call microflow Simulation.Order_QueuePosition (PizzaOrder = $PizzaOrder);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $DecidedAt, Level = Ordering.LogLevel.SUCCESS, Tag = 'PAYMENT', Message = 'Payment confirmed. TxID txn_sim_' + $Code, IsCustomerVisible = true);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $DecidedAt, Level = Ordering.LogLevel.INFO, Tag = 'KITCHEN', Message = 'Order queued at position ' + toString($Position) + '.', IsCustomerVisible = true);
+  retrieve $PlacedBy from Ordering.OrderAccess where [Ordering.OrderAccess_PizzaOrder = $PizzaOrder and HasPlaced = true()] first;
+  @caption 'Placed in a browser session?'
+  if $PlacedBy != empty then
+    retrieve $GuestSession from $PlacedBy/Ordering.OrderAccess_GuestSession;
+    call microflow Ordering.Cart_Clear (GuestSession = $GuestSession);
+  end if;
+end;
+
+/** The payment failed: the order waits for a retry, or is rolled back after the third failure. */
+create or modify microflow Simulation.SUB_Payment_Fail ($PizzaOrder: Ordering.PizzaOrder, $Attempt: Ordering.PaymentAttempt, $FailureCode: Enum Ordering.FailureCode, $DecidedAt: DateTime)
+folder 'Payments'
+begin
+  change $Attempt ("Status" = Ordering.AttemptStatus.FAILED, "FailureCode" = $FailureCode, "DecidedAt" = $DecidedAt);
+  commit $Attempt;
+  $ExpiresAt = call microflow Simulation.SUB_After (Start = $DecidedAt, Seconds = 600);
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.PAYMENT_FAILED, ChangedAt = $DecidedAt, NextStepAt = $ExpiresAt, Actor = 'sim/payment-gateway');
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $DecidedAt, Level = Ordering.LogLevel.ERROR, Tag = 'PAYMENT', Message = 'ERROR 402: ' + getCaption($FailureCode) + '. Attempt ' + toString($Attempt/"AttemptNumber") + ' of 3.', IsCustomerVisible = true);
+  @caption 'Third failure?'
+  if $Attempt/"AttemptNumber" >= 3 then
+    call microflow Ordering.Order_Cancel (PizzaOrder = $PizzaOrder, CancelledBy = Ordering.CancelledBy.SYSTEM, Reason = 'Payment failed 3 times', LogMessage = 'Order rolled back: payment failed 3 times.', Actor = 'sim/payment-gateway', CancelledAt = $DecidedAt);
+  end if;
+end;
+
+/** Decides an attempt. Only the chosen test card decides the outcome, so every run gives the same result. */
+create or modify microflow Simulation.Payment_Decide ($PizzaOrder: Ordering.PizzaOrder, $Attempt: Ordering.PaymentAttempt, $DecidedAt: DateTime)
+folder 'Payments'
+begin
+  declare $Card Enum Ordering.TestCard = $Attempt/"TestCard";
+  @caption 'Failing test card?'
+  if $Card = Ordering.TestCard.VISA_0002 or $Card = Ordering.TestCard.VISA_9995 or $Card = Ordering.TestCard.AMEX_0005 then
+    call microflow Simulation.SUB_Payment_Fail (PizzaOrder = $PizzaOrder, Attempt = $Attempt, DecidedAt = $DecidedAt,
+      FailureCode = if $Card = Ordering.TestCard.VISA_0002 then Ordering.FailureCode.DECLINED else if $Card = Ordering.TestCard.VISA_9995 then Ordering.FailureCode.INSUFFICIENT_FUNDS else Ordering.FailureCode.GATEWAY_TIMEOUT);
+  else
+    call microflow Simulation.SUB_Payment_Succeed (PizzaOrder = $PizzaOrder, Attempt = $Attempt, DecidedAt = $DecidedAt);
+  end if;
+end;
+
+/** Clock step: decides due payments and rolls back orders whose payment window has passed. */
+create or modify microflow Simulation.STEP_Payments ()
+folder 'Clock'
+begin
+  retrieve $DueAttempts from Ordering.PaymentAttempt where [Status = 'PROCESSING' and DueAt <= '[%CurrentDateTime%]'] sort by "DueAt" asc;
+  loop $Attempt in $DueAttempts
+  begin
+    retrieve $Paying from $Attempt/Ordering.PaymentAttempt_PizzaOrder;
+    $Current = call microflow Ordering.Order_Lock (PizzaOrder = $Paying);
+    $DecidedAt = call microflow Simulation.SUB_StepTime (PlannedAt = $Attempt/"DueAt");
+    call microflow Simulation.Payment_Decide (PizzaOrder = $Current, Attempt = $Attempt, DecidedAt = $DecidedAt);
+  end loop;
+  retrieve $Expired from Ordering.PizzaOrder where [Status = 'PAYMENT_FAILED' and NextStepAt <= '[%CurrentDateTime%]'];
+  loop $Abandoned in $Expired
+  begin
+    $Locked = call microflow Ordering.Order_Lock (PizzaOrder = $Abandoned);
+    @caption 'Still failed?'
+    if $Locked/"Status" = Ordering.OrderStatus.PAYMENT_FAILED then
+      call microflow Ordering.Order_Cancel (PizzaOrder = $Locked, CancelledBy = Ordering.CancelledBy.SYSTEM, Reason = 'Payment not completed in time', LogMessage = 'Payment window expired. Order rolled back.', Actor = 'sim/payment-gateway', CancelledAt = [%CurrentDateTime%]);
+    end if;
+  end loop;
+end;
+
+-- ---------------------------------------------------------------- kitchen
+
+/** An online oven with a free slot, or empty. */
+create or modify microflow Simulation.SUB_Oven_FindFree () returns Simulation.Oven as $FreeOven
+folder 'Kitchen'
+begin
+  retrieve $Ovens from Simulation.Oven where [IsOnline = true()] sort by "SortOrder" asc;
+  retrieve $Baking from Ordering.PizzaOrder where [Status = 'BAKING'];
+  declare $FreeCode String = '';
+  loop $Oven in $Ovens
+  begin
+    $Inside = filter $Baking where $currentObject/"OvenCode" = $Oven/"Code";
+    $Occupied = count $Inside;
+    @caption 'Free slot?'
+    if $Occupied < $Oven/"SlotCount" then
+      set $FreeCode = $Oven/"Code";
+      break;
+    end if;
+  end loop;
+  $FreeOven = find $Ovens by "Code" = $FreeCode;
+  return $FreeOven;
+end;
+
+/** Puts a queued order in an oven. */
+create or modify microflow Simulation.Kitchen_StartBaking ($PizzaOrder: Ordering.PizzaOrder, $Oven: Simulation.Oven, $StartedAt: DateTime)
+folder 'Kitchen'
+begin
+  $DoneAt = call microflow Simulation.SUB_After (Start = $StartedAt, Seconds = 90);
+  $Timer = call microflow Simulation.SUB_MinutesSeconds (Seconds = round(millisecondsBetween($StartedAt, $DoneAt) div 1000));
+  change $PizzaOrder ("OvenCode" = $Oven/"Code", "OvenName" = $Oven/"DisplayName");
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.BAKING, ChangedAt = $StartedAt, NextStepAt = $DoneAt, Actor = 'sim/kitchen-auto');
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $StartedAt, Level = Ordering.LogLevel.INFO, Tag = 'KITCHEN', Message = 'Dough stretched, toppings injected.', IsCustomerVisible = true);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $StartedAt, Level = Ordering.LogLevel.INFO, Tag = 'OVEN', Message = 'Entered ' + $Oven/"Code" + ' at ' + toString($Oven/"TargetTemperature") + '°F. Bake timer ' + $Timer + '.', IsCustomerVisible = true);
+end;
+
+/** Takes an order out of the oven and starts the quality check. */
+create or modify microflow Simulation.Kitchen_StartQualityCheck ($PizzaOrder: Ordering.PizzaOrder, $StartedAt: DateTime)
+folder 'Kitchen'
+begin
+  $DoneAt = call microflow Simulation.SUB_After (Start = $StartedAt, Seconds = 30);
+  $Timer = call microflow Simulation.SUB_MinutesSeconds (Seconds = round(millisecondsBetween($PizzaOrder/"BakingAt", $StartedAt) div 1000));
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.QA_CHECK, ChangedAt = $StartedAt, NextStepAt = $DoneAt, Actor = 'sim/kitchen-auto');
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $StartedAt, Level = Ordering.LogLevel.INFO, Tag = 'OVEN', Message = 'Pulled from ' + $PizzaOrder/"OvenCode" + ' after ' + $Timer + '.', IsCustomerVisible = true);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $StartedAt, Level = Ordering.LogLevel.INFO, Tag = 'QA', Message = 'Quality check started.', IsCustomerVisible = true);
+end;
+
+/** Seals the box: a delivery waits for a courier, a pickup for its customer. */
+create or modify microflow Simulation.Kitchen_Seal ($PizzaOrder: Ordering.PizzaOrder, $SealedAt: DateTime)
+folder 'Kitchen'
+begin
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $SealedAt, Level = Ordering.LogLevel.DEBUG, Tag = 'QA', Message = 'checks=slices:ok,dips:ok,seal:ok', IsCustomerVisible = false);
+  @caption 'Delivery?'
+  if $PizzaOrder/"OrderType" = Ordering.OrderType.DELIVERY then
+    call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.READY_FOR_DISPATCH, ChangedAt = $SealedAt, NextStepAt = empty, Actor = 'sim/kitchen-auto');
+    call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $SealedAt, Level = Ordering.LogLevel.INFO, Tag = 'QA', Message = 'Passed: ' + toString($PizzaOrder/"SliceCount") + ' slices, dips added, box sealed.', IsCustomerVisible = true);
+    call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $SealedAt, Level = Ordering.LogLevel.INFO, Tag = 'ROUTER', Message = 'Waiting for courier…', IsCustomerVisible = true);
+  else
+    $PickedUpAt = call microflow Simulation.SUB_After (Start = $SealedAt, Seconds = 90);
+    call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.READY_FOR_PICKUP, ChangedAt = $SealedAt, NextStepAt = $PickedUpAt, Actor = 'sim/kitchen-auto');
+    call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $SealedAt, Level = Ordering.LogLevel.INFO, Tag = 'QA', Message = 'Passed: box sealed.', IsCustomerVisible = true);
+    call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $SealedAt, Level = Ordering.LogLevel.SUCCESS, Tag = 'DEPLOY', Message = 'Ready for pickup at the counter.', IsCustomerVisible = true);
+  end if;
+end;
+
+/** Clock step: empties the ovens, finishes quality checks and starts baking the orders that are first in the queue. */
+create or modify microflow Simulation.STEP_Kitchen ()
+folder 'Clock'
+begin
+  retrieve $Due from Ordering.PizzaOrder where [(Status = 'BAKING' or Status = 'QA_CHECK') and NextStepAt <= '[%CurrentDateTime%]'] sort by "NextStepAt" asc;
+  loop $DueOrder in $Due
+  begin
+    $Current = call microflow Ordering.Order_Lock (PizzaOrder = $DueOrder);
+    $StepAt = call microflow Simulation.SUB_StepTime (PlannedAt = $Current/"NextStepAt");
+    @caption 'Out of the oven?'
+    if $Current/"Status" = Ordering.OrderStatus.BAKING then
+      call microflow Simulation.Kitchen_StartQualityCheck (PizzaOrder = $Current, StartedAt = $StepAt);
+    else
+      call microflow Simulation.Kitchen_Seal (PizzaOrder = $Current, SealedAt = $StepAt);
+    end if;
+  end loop;
+  retrieve $Queue from Ordering.PizzaOrder where [Status = 'QUEUED' and NextStepAt <= '[%CurrentDateTime%]'] sort by "QueuedAt" asc limit 6;
+  loop $Queued in $Queue
+  begin
+    $Oven = call microflow Simulation.SUB_Oven_FindFree ();
+    @caption 'All ovens full?'
+    if $Oven = empty then
+      break;
+    end if;
+    $Next = call microflow Ordering.Order_Lock (PizzaOrder = $Queued);
+    @caption 'Still queued?'
+    if $Next/"Status" = Ordering.OrderStatus.QUEUED then
+      $StartAt = call microflow Simulation.SUB_StepTime (PlannedAt = $Next/"NextStepAt");
+      call microflow Simulation.Kitchen_StartBaking (PizzaOrder = $Next, Oven = $Oven, StartedAt = $StartAt);
+    end if;
+  end loop;
+end;
+
+-- ---------------------------------------------------------------- couriers
+
+/** Changes the status of a courier and writes one line in the server log. */
+create or modify microflow Simulation.SUB_Courier_ChangeStatus ($Courier: Simulation.Courier, $ToStatus: Enum Simulation.CourierStatus, $NextStepAt: DateTime, $ChangedAt: DateTime, $PizzaOrder: Ordering.PizzaOrder)
+folder 'Couriers'
+begin
+  declare $FromStatus Enum Simulation.CourierStatus = $Courier/"Status";
+  change $Courier ("Status" = $ToStatus, "NextStepAt" = $NextStepAt, "AvailableSince" = if $ToStatus = Simulation.CourierStatus.AVAILABLE then $ChangedAt else $Courier/"AvailableSince",
+    Simulation.Courier_PizzaOrder = if $ToStatus = Simulation.CourierStatus.AVAILABLE or $ToStatus = Simulation.CourierStatus.RETURNING then empty else $PizzaOrder);
+  commit $Courier;
+  @caption 'Live change?'
+  if $PizzaOrder = empty or not($PizzaOrder/"IsSeed") then
+    log info node 'Simulation' 'COURIER {1} {2} -> {3}{4}' with ({1} = $Courier/"Code", {2} = getKey($FromStatus), {3} = getKey($ToStatus), {4} = if $PizzaOrder = empty then '' else ' order=MX-' + toString($PizzaOrder/"OrderNumber"));
+  end if;
+end;
+
+/** The seconds a courier drives to an address: one minute plus 40 seconds per mile. */
+create or modify microflow Simulation.SUB_TripSeconds ($DistanceMiles: Decimal) returns Integer as $Seconds
+folder 'Couriers'
+begin
+  return round(60 + 40 * $DistanceMiles);
+end;
+
+/** Assigns a courier to a sealed delivery. The courier drives to the store first. */
+create or modify microflow Simulation.Courier_Assign ($Courier: Simulation.Courier, $PizzaOrder: Ordering.PizzaOrder, $AssignedAt: DateTime)
+folder 'Couriers'
+begin
+  $ArrivesAt = call microflow Simulation.SUB_After (Start = $AssignedAt, Seconds = 30);
+  $Timer = call microflow Simulation.SUB_MinutesSeconds (Seconds = round(millisecondsBetween($AssignedAt, $ArrivesAt) div 1000));
+  change $PizzaOrder ("CourierCode" = $Courier/"Code", "CourierHandle" = $Courier/"Handle", "CourierVehicle" = $Courier/"Vehicle", "CourierName" = $Courier/"FullName", "CourierPlate" = $Courier/"Plate", "CourierIcon" = $Courier/"Icon");
+  commit $PizzaOrder;
+  call microflow Simulation.SUB_Courier_ChangeStatus (Courier = $Courier, ToStatus = Simulation.CourierStatus.TO_STORE, NextStepAt = $ArrivesAt, ChangedAt = $AssignedAt, PizzaOrder = $PizzaOrder);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $AssignedAt, Level = Ordering.LogLevel.INFO, Tag = 'ROUTER', Message = 'Courier ' + $Courier/"Handle" + ' assigned, arriving at the kitchen in ' + $Timer + '.', IsCustomerVisible = true);
+end;
+
+/** Hands a sealed order to the courier at the store: the trip to the customer starts. */
+create or modify microflow Simulation.Courier_HandOver ($Courier: Simulation.Courier, $PizzaOrder: Ordering.PizzaOrder, $HandedOverAt: DateTime)
+folder 'Couriers'
+begin
+  $TripSeconds = call microflow Simulation.SUB_TripSeconds (DistanceMiles = $PizzaOrder/"DistanceMiles");
+  $ArrivesAt = call microflow Simulation.SUB_After (Start = $HandedOverAt, Seconds = $TripSeconds);
+  call microflow Simulation.SUB_Courier_ChangeStatus (Courier = $Courier, ToStatus = Simulation.CourierStatus.DELIVERING, NextStepAt = $ArrivesAt, ChangedAt = $HandedOverAt, PizzaOrder = $PizzaOrder);
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.OUT_FOR_DELIVERY, ChangedAt = $HandedOverAt, NextStepAt = $ArrivesAt, Actor = 'sim/dispatch');
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $HandedOverAt, Level = Ordering.LogLevel.INFO, Tag = 'ROUTER', Message = 'Handed over to ' + $Courier/"Handle" + '.', IsCustomerVisible = true);
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $HandedOverAt, Level = Ordering.LogLevel.INFO, Tag = 'COURIER', Message = 'On the way. Distance ' + formatDecimal($PizzaOrder/"DistanceMiles", '0.0') + ' mi.', IsCustomerVisible = true);
+end;
+
+/** Delivers an order. */
+create or modify microflow Simulation.Order_Deliver ($PizzaOrder: Ordering.PizzaOrder, $DeliveredAt: DateTime)
+folder 'Couriers'
+begin
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.DELIVERED, ChangedAt = $DeliveredAt, NextStepAt = empty, Actor = 'sim/dispatch');
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $DeliveredAt, Level = Ordering.LogLevel.SUCCESS, Tag = 'DEPLOY', Message = 'Delivered. Enjoy your build!', IsCustomerVisible = true);
+end;
+
+/** Moves one courier whose step is due: to the store, hand-over, delivery, back and available. */
+create or modify microflow Simulation.SUB_Courier_NextStep ($Courier: Simulation.Courier)
+folder 'Couriers'
+begin
+  $StepAt = call microflow Simulation.SUB_StepTime (PlannedAt = $Courier/"NextStepAt");
+  retrieve $Carried from $Courier/Simulation.Courier_PizzaOrder;
+  @caption 'Back at base?'
+  if $Courier/"Status" = Simulation.CourierStatus.RETURNING or $Carried = empty then
+    call microflow Simulation.SUB_Courier_ChangeStatus (Courier = $Courier, ToStatus = Simulation.CourierStatus.AVAILABLE, NextStepAt = empty, ChangedAt = $StepAt, PizzaOrder = empty);
+  elsif $Courier/"Status" = Simulation.CourierStatus.TO_STORE then
+    $HandOverAt = call microflow Simulation.SUB_After (Start = $StepAt, Seconds = 5);
+    call microflow Simulation.SUB_Courier_ChangeStatus (Courier = $Courier, ToStatus = Simulation.CourierStatus.AT_STORE, NextStepAt = $HandOverAt, ChangedAt = $StepAt, PizzaOrder = $Carried);
+  elsif $Courier/"Status" = Simulation.CourierStatus.AT_STORE then
+    $Ready = call microflow Ordering.Order_Lock (PizzaOrder = $Carried);
+    call microflow Simulation.Courier_HandOver (Courier = $Courier, PizzaOrder = $Ready, HandedOverAt = $StepAt);
+  else
+    $OnTheWay = call microflow Ordering.Order_Lock (PizzaOrder = $Carried);
+    call microflow Simulation.Order_Deliver (PizzaOrder = $OnTheWay, DeliveredAt = $StepAt);
+    $TripSeconds = call microflow Simulation.SUB_TripSeconds (DistanceMiles = $OnTheWay/"DistanceMiles");
+    $BackAt = call microflow Simulation.SUB_After (Start = $StepAt, Seconds = $TripSeconds);
+    call microflow Simulation.SUB_Courier_ChangeStatus (Courier = $Courier, ToStatus = Simulation.CourierStatus.RETURNING, NextStepAt = $BackAt, ChangedAt = $StepAt, PizzaOrder = $OnTheWay);
+  end if;
+end;
+
+/** Clock step: moves the couriers and gives the oldest waiting delivery to the courier who is available longest. */
+create or modify microflow Simulation.STEP_Couriers ()
+folder 'Clock'
+begin
+  retrieve $Moving from Simulation.Courier where [Status != 'OFF_DUTY' and Status != 'AVAILABLE' and NextStepAt <= '[%CurrentDateTime%]'] sort by "NextStepAt" asc;
+  loop $MovingCourier in $Moving
+  begin
+    call microflow Simulation.SUB_Courier_NextStep (Courier = $MovingCourier);
+  end loop;
+  retrieve $Waiting from Ordering.PizzaOrder where [Status = 'READY_FOR_DISPATCH' and CourierCode = empty] sort by "ReadyAt" asc limit 4;
+  loop $WaitingOrder in $Waiting
+  begin
+    retrieve $Free from Simulation.Courier where [Status = 'AVAILABLE'] sort by "AvailableSince" asc first;
+    @caption 'Everybody busy?'
+    if $Free = empty then
+      break;
+    end if;
+    $Locked = call microflow Ordering.Order_Lock (PizzaOrder = $WaitingOrder);
+    $AssignedAt = call microflow Simulation.SUB_StepTime (PlannedAt = $Locked/"ReadyAt");
+    call microflow Simulation.Courier_Assign (Courier = $Free, PizzaOrder = $Locked, AssignedAt = $AssignedAt);
+  end loop;
+end;
+
+-- ---------------------------------------------------------------- pickups
+
+/** The customer collects a pickup order at the counter. */
+create or modify microflow Simulation.Order_PickUp ($PizzaOrder: Ordering.PizzaOrder, $PickedUpAt: DateTime)
+folder 'Pickups'
+begin
+  call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.PICKED_UP, ChangedAt = $PickedUpAt, NextStepAt = empty, Actor = 'sim/pickup');
+  call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $PickedUpAt, Level = Ordering.LogLevel.SUCCESS, Tag = 'DEPLOY', Message = 'Picked up. Enjoy your build!', IsCustomerVisible = true);
+end;
+
+/** Records something that happened in the simulated world. */
+create or modify microflow Simulation.SUB_Event_Record ($EventType: Enum Simulation.EventType, $Message: String)
+folder 'World'
+begin
+  $SimulationEvent = create Simulation.SimulationEvent ("EventType" = $EventType, "Message" = $Message, "OccurredAt" = [%CurrentDateTime%]);
+  commit $SimulationEvent;
+end;
+
+/** Clock step: customers collect the pickup orders that have been ready for a while. */
+create or modify microflow Simulation.STEP_Pickups ()
+folder 'Clock'
+begin
+  retrieve $Due from Ordering.PizzaOrder where [Status = 'READY_FOR_PICKUP' and NextStepAt <= '[%CurrentDateTime%]'];
+  loop $DueOrder in $Due
+  begin
+    $Current = call microflow Ordering.Order_Lock (PizzaOrder = $DueOrder);
+    $StepAt = call microflow Simulation.SUB_StepTime (PlannedAt = $Current/"NextStepAt");
+    call microflow Simulation.Order_PickUp (PizzaOrder = $Current, PickedUpAt = $StepAt);
+    call microflow Simulation.SUB_Event_Record (EventType = Simulation.EventType.PICKUP_COMPLETED, Message = 'MX-' + toString($Current/"OrderNumber") + ' collected at the counter');
+  end loop;
+end;

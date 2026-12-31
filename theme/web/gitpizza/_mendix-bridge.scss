@@ -1,0 +1,89 @@
+// Makes the wrappers that Mendix widgets add invisible to the layout, so that the page markup
+// behaves as if the design system's elements were direct children of each other.
+html, body, #root { height: auto; min-height: 100vh; }
+.mx-page, .mx-placeholder, .mx-dataview, .mx-dataview-content, .mx-dataview-controls:empty,
+.form-group, .mx-dataview-message { display: contents; }
+.mx-text { white-space: inherit; }
+
+// A page is a column: banner, header, layout, footer.
+.screen { display: block; min-height: 100vh; }
+.screen.grid-bg {
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+@media (max-width: 767px) {
+  .screen.has-bottom-nav { padding-bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); }
+}
+
+// Text boxes, text areas and drop-downs take the .input look.
+.form-control { @extend .input; display: block; margin: 0; font: inherit; font-size: 14px; }
+textarea.form-control { @extend .textarea; }
+.form-control::placeholder { color: #757575; opacity: 1; }
+.control-label { @extend .field-label; }
+.prompt-wrap .form-control { padding-left: 28px; }
+.grep .form-control { background: transparent; border: 0; outline: none; padding: 1px 2px; min-height: 0; font-size: 13px; }
+.grep .form-control::placeholder { color: var(--text-muted); }
+.mx-validation-message { @extend .field-error; }
+
+// The client's own progress and dialog chrome stays out of sight; the app has its own states.
+.mx-progress, .mx-offline-sync-indicator { display: none; }
+.widget-events { display: none; }
+
+// Pieces the design system leaves to the shell.
+.skip-link { position: absolute; left: 8px; top: -60px; z-index: 1000; padding: 8px 12px; background: var(--primary); color: var(--primary-on); }
+.skip-link:focus { top: 8px; }
+.card-slot, .contents { display: contents; }
+.tight { gap: 6px; } .nowrap { flex-wrap: nowrap; } .grow { flex: 1; min-width: 0; } .last { margin-bottom: 0; } .strong { font-weight: 700; } .center { text-align: center; } .self-start { justify-self: start; }
+.drawer-scrim { z-index: 290; }
+.between::before { content: none; }
+.empty-art { position: relative; aspect-ratio: 4 / 3; max-width: 320px; margin: 0 auto; }
+.toast:empty, .toast:not(:has(> .ms)) { display: none; }
+.toast-x { background: none; border: 0; padding: 4px; margin-left: auto; color: inherit; cursor: pointer; }
+.sidebar nav button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 24px; color: var(--text-secondary); background: none; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; line-height: inherit; text-transform: uppercase; border: 0; border-left: 4px solid transparent; cursor: pointer; text-align: left; }
+.sidebar nav button:hover { background: var(--surface-high); color: var(--primary-light); }
+.sidebar nav button.active { background: var(--surface-highest); color: var(--success-text); border-left-color: var(--success-text); }
+
+// Shown while the screen's data is on its way.
+.boot { display: none; padding: calc(var(--header-h) + var(--banner-h) + 32px) var(--margin) 0; }
+.mx-placeholder .boot:only-child, .boot:not(:has(~ .mx-dataview .screen)):not(:has(~ .screen)) { display: block; }
+.boot .skeleton { height: 420px; }
+.coupon-form { display: flex; gap: 8px; align-items: stretch; }
+.coupon-form .mx-textbox { flex: 1; min-width: 0; }
+.coupon > div:has(.badge) ~ .mx-dataview .coupon-form:not(.open) { display: none; }
+.coupon-form.open { margin-top: 8px; }
+.lead { max-width: 620px; margin-top: 20px; } .hero-term { max-width: 560px; } .term-lines { margin-top: 6px; } .feat-sub { margin: 6px 0 0; } .feat-desc { font-size: 14px; margin: 0; } .push { margin-left: auto; }
+.kpi .v small { white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.typed) .typing { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; width: 27ch; animation: typing 1.1s steps(27) both; }
+  html:not(.typed) .term-lines > * { animation: appear 1ms 1.4s both; }
+  html:not(.typed) .term-lines > *:nth-child(2) { animation-delay: 1.7s; } html:not(.typed) .term-lines > *:nth-child(3) { animation-delay: 2s; }
+}
+@keyframes typing { from { width: 0; } }
+@keyframes appear { from { visibility: hidden; } }
+.info-desc { margin: 12px 0 0; } .section-label .label-note { margin-left: -8px; } .label-note { text-transform: none; font-weight: 500; } .mb-8 { margin-bottom: 8px; } .right { text-align: right; } .live-img { position: relative; }
+.manifest pre { border: 0; border-radius: 0; margin: 0; }
+button.xopt { font: inherit; color: inherit; text-align: left; width: 100%; }
+.xbox { width: 18px; height: 18px; flex-shrink: 0; border-radius: 3px; border: 1px solid #858585; background: #3b3b3b; margin: 3px 3px 3px 4px; }
+.xopt.on .xbox { border-color: var(--primary); background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.5l3.2 3.2L14 5.8' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E"); }
+.panel hr.div { margin: 8px 0; }
+@media (max-width: 767px) { .manifest:not(.open) pre { display: none; } }
+.screen-title { font-size: clamp(28px, 5vw, 48px); } .co-lead { max-width: 720px; margin: 12px 0 0; } .const-label { text-transform: none; font-size: 14px; } .const-label > * { white-space: pre; } .const-label { gap: 0; }
+.last-p { margin-bottom: 0; } .map-foot { padding: 12px 16px; } .empty-panel { max-width: 560px; margin: 40px auto; text-align: center; } .code.pre > * { white-space: pre-wrap; }
+.err-link { color: inherit; } .err-link:not(:last-child)::after { content: ' · '; display: inline-block; white-space: pre; }
+.progress .run { animation: fill linear both; } @keyframes fill { from { width: 0; } to { width: 100%; } }
+[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.is-waiting body::before { content: ''; position: fixed; z-index: 900; top: 0; left: 0; height: 3px; width: 30%; background: var(--primary); animation: waiting 1.2s ease-in-out infinite; }
+@keyframes waiting { from { left: -30%; } to { left: 100%; } }
+
+// Orders.
+.home-order { display: block; color: inherit; text-decoration: none; } .home-log { font-size: 12px; } .pw-title { margin: 0 0 24px; } .geo-head { padding: 12px 16px; border-bottom: 1px solid var(--border); } .scr-09 .map-well { border-radius: 0; }
+.map-note { position: absolute; left: 12px; bottom: 10px; background: var(--surface-lowest); padding: 4px 8px; } .progress.route i { background: var(--info); }
+.map-route { position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M28 66L78 26' stroke='%23ffb869' stroke-width='2' stroke-dasharray='6 5' vector-effect='non-scaling-stroke' opacity='.7'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+@media (prefers-reduced-motion: no-preference) { .map-pin.courier { transition: left 1s linear, top 1s linear; } .stage-detail .progress i, .pipeline .fill { transition: width 1s linear; } }
+.invalid-link { max-width: 640px; margin: 40px auto; } .confirm-scrim { background: rgba(0, 0, 0, 0.4); } .ok-row { gap: 20px; flex-wrap: nowrap; align-items: flex-start; } .first-p { margin-top: 0; } .faded { opacity: 0.3; }
+.lookup-box { max-width: 620px; margin: 24px auto; } .print-logo { height: 40px; width: auto; margin-bottom: 16px; } .mt-24 { margin-top: 24px; }
+.err-text { flex: 1; min-width: 260px; } .flush { margin: 0; } .err-text .flush { margin: 0; } .err-title { display: block; } .incident { margin: 8px 0 0; } .trace .more[hidden] { display: none; }
+.mx-dialog, .modal-dialog.mx-dialog-error, .mx-underlay { display: none !important; }
+.icon-btn.flat { margin-block: -10px; }
+.price.mx-text { white-space: nowrap; }
+.scr-static { position: fixed; inset: 0; z-index: 950; overflow: auto; background-color: var(--bg, #131313); }

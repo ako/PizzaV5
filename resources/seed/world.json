@@ -1,0 +1,27 @@
+{
+  "Simulation.Oven": [
+    {"Code":"OVEN_01","DisplayName":"OVEN_01::CORE","TargetTemperature":850,"SlotCount":3,"SortOrder":1,"IsOnline":true},
+    {"Code":"OVEN_02","DisplayName":"OVEN_02::EDGE","TargetTemperature":780,"SlotCount":3,"SortOrder":2,"IsOnline":true}
+  ],
+  "Simulation.Courier": [
+    {"Code":"CU-01","Handle":"Marek // Moto-v3","FullName":"Marek Nowak","Vehicle":"Scooter","Plate":"8MXD992","Icon":"moped","Status":"AVAILABLE"},
+    {"Code":"CU-02","Handle":"Alex // Node-v2","FullName":"Alex Rivera","Vehicle":"Car","Plate":"7GIT204","Icon":"directions_car","Status":"AVAILABLE"},
+    {"Code":"CU-03","Handle":"Sofia // eBike-v4","FullName":"Sofia Marino","Vehicle":"E-bike","Plate":"EB-0417","Icon":"electric_bike","Status":"AVAILABLE"},
+    {"Code":"CU-04","Handle":"Priya // Moto-v2","FullName":"Priya Shah","Vehicle":"Scooter","Plate":"8DEV118","Icon":"moped","Status":"AVAILABLE"},
+    {"Code":"CU-05","Handle":"Ben // Node-v1","FullName":"Ben Carter","Vehicle":"Car","Plate":"6OPS731","Icon":"directions_car","Status":"OFF_DUTY"}
+  ],
+  "Simulation.SimulatedCustomer": [
+    {"Name":"Avery Collins","Email":"avery.collins@example.com","Phone":"(415) 555-0150","Line1":"1180 Valencia Street","Line2":"Apt 4","Zip":"94110","SortOrder":1},
+    {"Name":"Morgan Diaz","Email":"morgan.diaz@example.com","Phone":"(415) 555-0151","Line1":"355 Berry Street","Line2":"Unit 212","Zip":"94158","SortOrder":2},
+    {"Name":"Riley Chen","Email":"riley.chen@example.com","Phone":"(415) 555-0152","Line1":"640 Castro Street","Line2":"","Zip":"94114","SortOrder":3},
+    {"Name":"Sam Whitaker","Email":"sam.whitaker@example.com","Phone":"(415) 555-0153","Line1":"1425 18th Street","Line2":"Unit 5","Zip":"94107","SortOrder":4},
+    {"Name":"Dana Osei","Email":"dana.osei@example.com","Phone":"(415) 555-0154","Line1":"410 Hayes Street","Line2":"Apt 9","Zip":"94102","SortOrder":5},
+    {"Name":"Casey Lindholm","Email":"casey.lindholm@example.com","Phone":"(415) 555-0155","Line1":"1530 Haight Street","Line2":"","Zip":"94117","SortOrder":6},
+    {"Name":"Robin Patel","Email":"robin.patel@example.com","Phone":"(415) 555-0156","Line1":"75 Folsom Street","Line2":"Apt 1101","Zip":"94105","SortOrder":7},
+    {"Name":"Jamie Novak","Email":"jamie.novak@example.com","Phone":"(415) 555-0157","Line1":"271 Shotwell Street","Line2":"","Zip":"94110","SortOrder":8},
+    {"Name":"Quinn Adeyemi","Email":"quinn.adeyemi@example.com","Phone":"(415) 555-0158","Line1":"155 9th Street","Line2":"Apt 6C","Zip":"94103","SortOrder":9},
+    {"Name":"Skyler Moreau","Email":"skyler.moreau@example.com","Phone":"(415) 555-0159","Line1":"890 Tennessee Street","Line2":"Loft 3","Zip":"94107","SortOrder":10},
+    {"Name":"Harper Kim","Email":"harper.kim@example.com","Phone":"(415) 555-0160","Line1":"300 Church Street","Line2":"","Zip":"94114","SortOrder":11},
+    {"Name":"Rowan Fischer","Email":"rowan.fischer@example.com","Phone":"(415) 555-0161","Line1":"1000 Channel Street","Line2":"Unit 708","Zip":"94158","SortOrder":12}
+  ]
+}

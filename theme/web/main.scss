@@ -1,3 +1,16 @@
-@import "custom-variables";
-@import "theme-dark";
-@import "theme-neutral";
+// Git Pizza MxDev - the storefront theme.
+// Atlas is switched off in exclusion-variables.scss: every rule below comes from the design system.
+@import "gitpizza/fonts";
+@import "gitpizza/design-system";
+@import "gitpizza/mendix-bridge";
+@import "gitpizza/scr-01";
+@import "gitpizza/scr-02";
+@import "gitpizza/scr-03";
+@import "gitpizza/scr-04";
+@import "gitpizza/scr-05";
+@import "gitpizza/scr-06";
+@import "gitpizza/scr-07";
+@import "gitpizza/scr-08";
+@import "gitpizza/scr-09";
+@import "gitpizza/scr-13";
+@import "gitpizza/print";

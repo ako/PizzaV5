@@ -1,0 +1,61 @@
+<mx-snippet name="Storefront.ShellTop" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="conn-banner" role="alert" if="@IsOffline"><span class="ms sm" aria-hidden="true">wifi_off</span><span><strong>CONNECTION_LOST //</strong> Live updates paused. Reconnecting…</span></div>
+<div class="demo-banner" role="note"><span class="txt"><strong>DEMO MODE //</strong> <span class="hide-phone">Payments, kitchen and delivery are simulated. No real orders, no real charges.</span><span class="only-phone">Simulated orders &amp; payments</span></span></div>
+<header class="app-header">
+  <a class="brand" href="/" aria-label="Git Pizza MxDev home" on:click="show page Storefront.Home"><img class="logo-h" src="/img/brand/logo-horizontal.svg" alt="" width="181" height="32"/><img class="logo-m" src="/img/brand/logo-mark.svg" alt="" width="36" height="36"/></a>
+  <nav class="main-nav" aria-label="Main">
+    <a href="/" title="Home" class:="if @Screen = 'home' then 'active' else ''" aria-current:="if @Screen = 'home' then 'page' else 'false'" on:click="show page Storefront.Home">./main.js</a>
+    <a href="/p/menu/pizzas" title="Menu" class:="if @Screen = 'menu' then 'active' else ''" aria-current:="if @Screen = 'menu' then 'page' else 'false'" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')">./menu.ts</a>
+    <a if="@CartCount = 0" class="disabled" class:="if @Screen = 'checkout' then 'active' else ''" role="link" tabindex="0" aria-disabled="true" title="Your manifest is empty. Import a module first." aria-label="Checkout. Your manifest is empty. Import a module first.">./checkout.yml</a>
+    <a if="@CartCount > 0" href="/p/checkout" title="Checkout" class:="if @Screen = 'checkout' then 'active' else ''" aria-current:="if @Screen = 'checkout' then 'page' else 'false'" on:click="show page Storefront.Checkout">./checkout.yml</a>
+    <a if="@HasOrder" href="/p/order/{{OrderCode}}" title="Track order" class:="if @Screen = 'track' or @Screen = 'confirm' then 'active' else ''" aria-current:="if @Screen = 'track' then 'page' else 'false'" on:click="call nanoflow Storefront.NF_Go_Order(Number = $currentObject/OrderCode)">./track.log</a>
+    <a if="not(@HasOrder)" href="/p/lookup" title="Track order" class:="if @Screen = 'track' then 'active' else ''" aria-current:="if @Screen = 'track' then 'page' else 'false'" on:click="show page Storefront.Lookup">./track.log</a>
+  </nav>
+  <div class="header-tools">
+    <div class="grep" role="search"><span class="ms md c-muted" aria-hidden="true">search</span><mx-raw>textbox headerSearch (Attribute: "SearchText", Placeholder: 'grep --pizza ''...''', Class: 'header-search', OnEnterKeyPress: call microflow Storefront.ACT_Search(Ui = $currentObject))</mx-raw></div>
+    <button class="icon-btn" type="button" aria-label="Cart (manifest), {{CartLabel}}" title="MANIFEST.LOCK — cart" on:click="call nanoflow Storefront.NF_Overlay(Ui = $currentObject, Overlay = 'cart')"><span class="ms" aria-hidden="true">shopping_cart</span><span class="count-bubble" if="@CartCount > 0">{{CartCount}}</span></button>
+  </div>
+</header>
+</mx-view></mx-snippet>
+
+<mx-snippet name="Storefront.ShellSidebar" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
+<aside class="sidebar" aria-label="Project Explorer"><div class="sb-head"><div class="t-label c-primary">Project Explorer</div><div class="t-small c-muted mt-8">src/pizza-mxdev/</div></div>
+<nav aria-label="Project Explorer">
+  <a href="/" class:="if @Screen = 'home' then 'active' else ''" on:click="show page Storefront.Home"><span class="ms md" aria-hidden="true">folder</span>Root</a>
+  <button type="button" class:="if @Screen = 'menu' then 'active' else ''" aria-expanded:="if @IsCategoriesOpen then 'true' else 'false'" on:click="call nanoflow Storefront.NF_ToggleExplorer(Ui = $currentObject, IsDeployments = false)"><span class="ms md" aria-hidden="true">list</span>Categories</button>
+  <div class="sub" if="@IsCategoriesOpen">
+    <a href="/p/menu/pizzas" title="Pizzas" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')">pizzas.json</a>
+    <a href="/p/menu/sides" title="Sides &amp; Dips" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'sides')">sides.yml</a>
+    <a href="/p/menu/drinks" title="Drinks" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'drinks')">drinks.env</a>
+    <a href="/p/menu/desserts" title="Desserts" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'desserts')">desserts.md</a>
+  </div>
+  <button type="button" if="@HasOrder" title="My last order" class:="if @Screen = 'track' or @Screen = 'confirm' then 'active' else ''" aria-expanded:="if @IsDeploymentsOpen then 'true' else 'false'" on:click="call nanoflow Storefront.NF_ToggleExplorer(Ui = $currentObject, IsDeployments = true)"><span class="ms md" aria-hidden="true">rocket_launch</span>Active_Deployments</button>
+  <div class="sub" if="@HasOrder and @IsDeploymentsOpen">
+    <a class="sub-order" href="/p/order/{{OrderCode}}" on:click="call nanoflow Storefront.NF_Go_Order(Number = $currentObject/OrderCode)"><span>{{OrderCode}}</span><mx-call snippet="Storefront.StatusBadge" params="Status = $currentObject"/></a>
+  </div>
+</nav>
+<div class="sb-foot"><a class="btn btn-secondary btn-block" href="/p/menu/pizzas" title="Start a new order" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')"><span class="ms md" aria-hidden="true">add</span>New Branch</a></div></aside>
+</mx-view></mx-snippet>
+
+<mx-snippet name="Storefront.StatusBadge" params="$Status: Storefront.Ui"><mx-view data="$Status">
+<span class="badge" if="@OrderStatus != empty" class:="if @OrderStatus = Ordering.OrderStatus.PAYMENT_PENDING then 'st-staged' else if @OrderStatus = Ordering.OrderStatus.PAYMENT_FAILED or @OrderStatus = Ordering.OrderStatus.CANCELLED then 'st-failed' else if @OrderStatus = Ordering.OrderStatus.QUEUED then 'st-queued' else if @OrderStatus = Ordering.OrderStatus.BAKING then 'st-baking' else if @OrderStatus = Ordering.OrderStatus.QA_CHECK then 'st-qa' else if @OrderStatus = Ordering.OrderStatus.DELIVERED or @OrderStatus = Ordering.OrderStatus.PICKED_UP then 'st-deployed' else 'st-dispatch'" title="{{OrderStatus}}"><span aria-hidden="true">●</span>
+<span if="@OrderStatus = Ordering.OrderStatus.PAYMENT_PENDING">STAGED</span><span if="@OrderStatus = Ordering.OrderStatus.PAYMENT_FAILED">PAYMENT_FAILED</span><span if="@OrderStatus = Ordering.OrderStatus.QUEUED">QUEUED</span><span if="@OrderStatus = Ordering.OrderStatus.BAKING">BAKING</span><span if="@OrderStatus = Ordering.OrderStatus.QA_CHECK">QA_CHECK</span><span if="@OrderStatus = Ordering.OrderStatus.READY_FOR_DISPATCH">DISPATCH_READY</span><span if="@OrderStatus = Ordering.OrderStatus.READY_FOR_PICKUP">READY_TO_PULL</span><span if="@OrderStatus = Ordering.OrderStatus.OUT_FOR_DELIVERY">IN_TRANSIT</span><span if="@OrderStatus = Ordering.OrderStatus.DELIVERED">DEPLOYED</span><span if="@OrderStatus = Ordering.OrderStatus.PICKED_UP">PULLED</span><span if="@OrderStatus = Ordering.OrderStatus.CANCELLED">ROLLED_BACK</span>
+<span class="sr-only"> ({{OrderStatus}})</span></span>
+</mx-view></mx-snippet>
+
+<mx-snippet name="Storefront.ShellBottom" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
+<footer class="app-footer"><div class="f-brand"><img src="/img/brand/logo-mark.svg" alt="" width="32" height="32"/><div><div>{{StoreLine}}</div><div class="t-micro c-muted">./git-pizza-mxdev --version 1.0.0</div></div></div>
+  <nav aria-label="Footer"><a href="/p/menu/pizzas" title="Menu" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')">menu.ts</a><a if="@HasOrder" href="/p/order/{{OrderCode}}" title="Track order" on:click="call nanoflow Storefront.NF_Go_Order(Number = $currentObject/OrderCode)">track.log</a><a if="not(@HasOrder)" href="/p/lookup" title="Track order" on:click="show page Storefront.Lookup">track.log</a><a href="#allergens" title="Allergen information" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = 'allergens')">allergens.md</a></nav></footer>
+<nav class="bottom-nav" aria-label="Phone tabs">
+  <a href="/p/menu/pizzas" aria-label="Menu (Source)" class:="if @Screen = 'menu' then 'active' else ''" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')"><span class="ms" aria-hidden="true">code</span>Source</a>
+  <a href="/p/cart" aria-label="Cart (Deploy), {{CartLabel}}" class:="if @Screen = 'cart' or @Screen = 'checkout' then 'active' else ''" on:click="show page Storefront.Cart"><span class="ms" aria-hidden="true">rocket_launch</span>Deploy<span class="count-bubble" if="@CartCount > 0">{{CartCount}}</span></a>
+  <a if="@HasOrder" href="/p/order/{{OrderCode}}" aria-label="Track order (Trace)" class:="if @Screen = 'track' or @Screen = 'confirm' then 'active' else ''" on:click="call nanoflow Storefront.NF_Go_Order(Number = $currentObject/OrderCode)"><span class="ms" aria-hidden="true">terminal</span>Trace</a>
+  <a if="not(@HasOrder)" href="/p/lookup" aria-label="Track order (Trace)" class:="if @Screen = 'track' then 'active' else ''" on:click="show page Storefront.Lookup"><span class="ms" aria-hidden="true">terminal</span>Trace</a>
+</nav>
+<mx-call snippet="Storefront.CartPanel" params="Ui = $Ui" if="@Overlay = 'cart'"/>
+<mx-call snippet="Storefront.InfoPanel" params="Ui = $Ui" if="@Overlay = 'info'"/>
+<div if="@Dialog = 'allergens'"><div class="scrim" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')"></div><div class="modal dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-allergens"><div class="modal-head"><span class="ms c-primary" aria-hidden="true">health_and_safety</span><h2 class="t-h3" id="dlg-allergens">allergens.md</h2></div><mx-view data="microflow Storefront.DS_Store()"><div class="modal-body t-small c-secondary">{{AllergenNotice}}</div></mx-view><div class="modal-foot"><button class="btn btn-primary" type="button" data-close="true" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')">Close</button></div></div></div>
+<div class="toasts" role="region" aria-label="Notifications" aria-live="polite"><div class="toast" class:="@Kind" for="microflow Storefront.DS_Toasts(Ui = $Ui)" role:="if @Kind = 'error' then 'alert' else 'status'"><span class="ms md" aria-hidden="true" if="@IsOpen">{{Icon}}</span><span if="@IsOpen">{{Text}}</span><a if="@IsOpen and @LinkText != empty" href="/p/cart" on:click="call nanoflow Storefront.NF_Overlay(Ui = $Ui, Overlay = 'cart')">{{LinkText}}</a><button if="@IsOpen" type="button" class="toast-x" aria-label="Close notification" on:click="call nanoflow Storefront.NF_Toast_Close(Toast = $currentObject)"><span class="ms sm" aria-hidden="true">close</span></button><mx-raw>events toastTimer (componentLoadDelayParameterType: 'expression', componentLoadDelayExpression: $currentObject/DurationMs, onComponentLoad: call nanoflow Storefront.NF_Toast_Close(Toast = $currentObject))</mx-raw></div></div>
+<mx-raw>events pollTimer (componentLoadDelay: 5000, componentLoadRepeat: true, componentLoadRepeatInterval: 5000, onComponentLoad: call nanoflow Storefront.NF_Poll(Ui = $currentObject))</mx-raw>
+</mx-view></mx-snippet>

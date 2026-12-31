@@ -1,0 +1,12 @@
+{
+  "name": "gitpizza-e2e",
+  "private": true,
+  "description": "User journeys, acceptance tests per story and pixel comparison with the prototype",
+  "scripts": {
+    "test": "playwright test",
+    "journeys": "playwright test --project=journeys",
+    "pixels": "playwright test --project=desktop --project=tablet --project=phone",
+    "reference": "TARGET=prototype playwright test --project=desktop --project=tablet --project=phone --update-snapshots"
+  },
+  "devDependencies": { "playwright": "1.63.0" }
+}

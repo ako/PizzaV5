@@ -1,0 +1,370 @@
+mdl 1;
+
+-- The frame around every screen: state, toasts, polling, cart panel and item info.
+
+/** Shows a toast. At most three are open; a fourth replaces the oldest. Errors stay until closed. */
+create or modify microflow Storefront.Toast_Show ($Ui: Storefront.Ui, $Kind: Enum Ordering.ToastKind, $Text: String, $Link: String, $LinkText: String)
+folder 'Shell'
+begin
+  retrieve $Toasts from $Ui/Storefront.Toast_Ui;
+  $Open = filter $Toasts where $currentObject/"IsOpen";
+  $OpenCount = count $Open;
+  $LastSequence = maximum $Toasts by "Sequence";
+  @caption 'Three open already?'
+  if $OpenCount >= 3 then
+    $Sorted = sort $Open by "Sequence" asc;
+    $Oldest = head $Sorted;
+    change $Oldest ("IsOpen" = false);
+  end if;
+  $Toast = create Storefront.Toast ("Kind" = if $Kind = Ordering.ToastKind.SUCCESS then '' else toLowerCase(getKey($Kind)), "Text" = $Text, "Link" = $Link, "LinkText" = $LinkText,
+    "Icon" = if $Kind = Ordering.ToastKind.ERROR then 'error' else if $Kind = Ordering.ToastKind.INFO then 'info' else if $Kind = Ordering.ToastKind.WARN then 'warning' else 'check_circle',
+    "DurationMs" = if $Kind = Ordering.ToastKind.ERROR then 86400000 else if $Kind = Ordering.ToastKind.WARN or ($Link != empty and $Link != '') then 6000 else 4000,
+    "Sequence" = if $Toasts = empty then 1 else round($LastSequence) + 1, Storefront.Toast_Ui = $Ui);
+end;
+
+/** The toasts of a screen, oldest first. */
+create or modify microflow Storefront.DS_Toasts ($Ui: Storefront.Ui) returns List of Storefront.Toast as $Sorted
+folder 'Shell'
+begin
+  retrieve $Toasts from $Ui/Storefront.Toast_Ui;
+  $Sorted = sort $Toasts by "Sequence" asc;
+  return $Sorted;
+end;
+
+/** Remembers a toast for the next screen, for actions that end on another page. */
+create or modify microflow Storefront.SUB_Toast_ForNextScreen ($GuestSession: Ordering.GuestSession, $Kind: Enum Ordering.ToastKind, $Text: String, $Link: String)
+folder 'Shell'
+begin
+  change $GuestSession ("ToastKind" = $Kind, "ToastText" = $Text, "ToastLink" = $Link);
+  commit $GuestSession;
+end;
+
+/** Fills in what the frame shows: cart count and the latest order of the session. */
+create or modify microflow Storefront.SUB_Ui_Fill ($Ui: Storefront.Ui, $GuestSession: Ordering.GuestSession)
+folder 'Shell'
+begin
+  $ItemCount = call microflow Ordering.Cart_ItemCount (GuestSession = $GuestSession);
+  $PizzaOrder = call microflow Ordering.Session_LatestOrder (GuestSession = $GuestSession);
+  change $Ui ("CartCount" = $ItemCount, "CartLabel" = toString($ItemCount) + ' items', "HasOrder" = $PizzaOrder != empty,
+    "OrderCode" = if $PizzaOrder = empty then '' else 'MX-' + toString($PizzaOrder/"OrderNumber"), "OrderStatus" = if $PizzaOrder = empty then empty else $PizzaOrder/"Status");
+end;
+
+/** The state of a screen when it opens. */
+create or modify microflow Storefront.DS_Ui ($Screen: String) returns Storefront.Ui as $Ui
+folder 'Shell'
+begin
+  $GuestSession = call microflow Ordering.Session_Get ();
+  $Store = call microflow Ordering.Store_Get ();
+  $Ui = create Storefront.Ui ("Screen" = $Screen, "OpenedAt" = [%CurrentDateTime%], "SessionKey" = toString(dateTimeToEpoch($GuestSession/"StartedAt")),
+    "StoreLine" = '© ' + formatDateTime([%CurrentDateTime%], 'yyyy') + ' ' + $Store/"Name" + ' · ' + $Store/"Address" + ' · ' + $Store/"Phone");
+  call microflow Storefront.SUB_Ui_Fill (Ui = $Ui, GuestSession = $GuestSession);
+  @caption 'Message from the previous screen?'
+  if $GuestSession/"ToastText" != empty then
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = $GuestSession/"ToastKind", Text = $GuestSession/"ToastText", Link = $GuestSession/"ToastLink", LinkText = if $GuestSession/"ToastLink" = 'cart' then 'View manifest' else empty);
+  end if;
+  @caption 'Session to update?'
+  if $GuestSession/"ToastText" != empty or $GuestSession/"LastSeenAt" < addMinutes([%CurrentDateTime%], -1) then
+    $Locked = call microflow Ordering.Session_GetForUpdate ();
+    change $Locked ("LastSeenAt" = [%CurrentDateTime%], "ToastText" = empty, "ToastLink" = empty);
+    commit $Locked;
+  end if;
+  return $Ui;
+end;
+
+/** Refresh every five seconds: cart count, latest order, and a message after a reset of the demo data. */
+create or modify microflow Storefront.Ui_Poll ($Ui: Storefront.Ui, $WasOffline: Boolean)
+folder 'Shell'
+begin
+  $GuestSession = call microflow Ordering.Session_Get ();
+  declare $CountBefore Integer = $Ui/"CartCount";
+  call microflow Storefront.SUB_Ui_Fill (Ui = $Ui, GuestSession = $GuestSession);
+  retrieve $World from Simulation.WorldState first;
+  declare $IsReset Boolean = $World/"LastResetAt" > $Ui/"OpenedAt";
+  declare $IsLive Boolean = $Ui/"Screen" = 'home' or $Ui/"Screen" = 'track' or $Ui/"Screen" = 'confirm';
+  @caption 'Demo data reset since the screen opened?'
+  if $IsReset then
+    change $Ui ("OpenedAt" = [%CurrentDateTime%]);
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'The demo data was reset by the system.', Link = empty, LinkText = empty);
+  end if;
+  @caption 'Back online?'
+  if $WasOffline then
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.SUCCESS, Text = 'Connection restored. Live updates resumed.', Link = empty, LinkText = empty);
+  end if;
+  @caption 'Anything to redraw?'
+  if $IsLive or $IsReset or $WasOffline or $CountBefore != $Ui/"CartCount" then
+    change $Ui ("FailedPolls" = 0) refresh;
+  end if;
+end;
+
+/** Polls the server. Two failures in a row show the connection banner; polling goes on until the connection is back. */
+create or modify nanoflow Storefront.NF_Poll ($Ui: Storefront.Ui)
+folder 'Shell'
+begin
+  declare $WasOffline Boolean = $Ui/"IsOffline";
+  declare $IsFailed Boolean = false;
+  call microflow Storefront.Ui_Poll (Ui = $Ui, WasOffline = $WasOffline) on error without rollback begin
+    set $IsFailed = true;
+  end error;
+  @caption 'No answer?'
+  if $IsFailed then
+    change $Ui ("FailedPolls" = $Ui/"FailedPolls" + 1, "IsOffline" = $Ui/"FailedPolls" >= 1) refresh;
+  elsif $Ui/"FailedPolls" > 0 or $WasOffline then
+    change $Ui ("FailedPolls" = 0, "IsOffline" = false) refresh;
+  end if;
+end;
+
+/** Opens or closes a panel over the screen: cart, info, or none. */
+create or modify nanoflow Storefront.NF_Overlay ($Ui: Storefront.Ui, $Overlay: String)
+folder 'Shell'
+begin
+  change $Ui ("Overlay" = $Overlay, "Dialog" = '', "CouponError" = '', "CouponInput" = '', "IsCouponFormOpen" = false) refresh;
+end;
+
+/** Shows the coupon field next to the current coupon, to replace it. */
+create or modify nanoflow Storefront.NF_Coupon_Replace ($Ui: Storefront.Ui)
+folder 'Cart'
+begin
+  change $Ui ("IsCouponFormOpen" = true) refresh;
+end;
+
+/** Opens or closes a dialog. */
+create or modify nanoflow Storefront.NF_Dialog ($Ui: Storefront.Ui, $Dialog: String)
+folder 'Shell'
+begin
+  change $Ui ("Dialog" = $Dialog) refresh;
+end;
+
+/** Folds the categories or the deployments in the Project Explorer. */
+create or modify nanoflow Storefront.NF_ToggleExplorer ($Ui: Storefront.Ui, $IsDeployments: Boolean)
+folder 'Shell'
+begin
+  change $Ui ("IsDeploymentsOpen" = if $IsDeployments then not($Ui/"IsDeploymentsOpen") else $Ui/"IsDeploymentsOpen",
+    "IsCategoriesOpen" = if $IsDeployments then $Ui/"IsCategoriesOpen" else not($Ui/"IsCategoriesOpen")) refresh;
+end;
+
+/** Closes a toast. */
+create or modify nanoflow Storefront.NF_Toast_Close ($Toast: Storefront.Toast)
+folder 'Shell'
+begin
+  change $Toast ("IsOpen" = false) refresh;
+end;
+
+-- ---------------------------------------------------------------- cart panel
+
+/** A cart line as text. */
+create or modify microflow Storefront.SUB_LineView_Create ($CartLine: Ordering.CartLine, $CanAddMore: Boolean) returns Storefront.LineView as $LineView
+folder 'Cart'
+begin
+  retrieve $Product from $CartLine/Ordering.CartLine_Product;
+  $Configuration = call microflow Ordering.SUB_CartLine_Configuration (CartLine = $CartLine, Product = $Product);
+  call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+  $Unit = call microflow Catalog.SUB_Money (Cents = $CartLine/"UnitPrice");
+  $Amount = call microflow Catalog.SUB_Money (Cents = $CartLine/"UnitPrice" * $CartLine/"Quantity");
+  declare $IsPizza Boolean = $Product/"Kind" = Catalog.ProductKind.PIZZA;
+  $LineView = create Storefront.LineView ("Position" = $CartLine/"SortOrder", "ProductCode" = $Product/"Code", "Name" = $Product/"Name", "RealName" = $Product/"RealName", "Path" = $Product/"ModulePath",
+    "ImageFile" = $Product/"ImageFile", "ImageAlt" = $Product/"ImageAlt", "SizeLabel" = $CartLine/"SizeLabel", "Mods" = replaceAll($CartLine/"Summary", ' · ', ', '), "Allergens" = $Configuration/"AllergenText",
+    "Quantity" = $CartLine/"Quantity", "UnitText" = $Unit, "AmountText" = $Amount, "IsPizza" = $IsPizza, "IsAvailable" = $CartLine/"IsAvailable", "CanAdd" = $CanAddMore and $CartLine/"Quantity" < 10,
+    "Problem" = if $CartLine/"IsAvailable" then '' else if $IsPizza and $Product/"IsOrderable" then '404: OUT_OF_STOCK. An option of this module is no longer available today. Edit or remove it to continue.' else '404: OUT_OF_STOCK. This module is no longer available today. Remove it to continue.');
+  return $LineView;
+end;
+
+/** The lines of the cart panel. */
+create or modify microflow Storefront.DS_CartLines ($Ui: Storefront.Ui) returns List of Storefront.LineView as $LineViews
+folder 'Cart'
+begin
+  $LineViews = create list of Storefront.LineView;
+  $GuestSession = call microflow Ordering.Session_Get ();
+  $CartLines = call microflow Ordering.Cart_Lines (GuestSession = $GuestSession);
+  $Quantity = sum $CartLines by "Quantity";
+  loop $CartLine in $CartLines
+  begin
+    $LineView = call microflow Storefront.SUB_LineView_Create (CartLine = $CartLine, CanAddMore = $Quantity < 30);
+    add $LineView to $LineViews;
+  end loop;
+  return $LineViews;
+end;
+
+/** Why the cart cannot go to checkout yet; empty when it can. */
+create or modify microflow Storefront.SUB_Cart_BlockReason ($CartLines: List of Ordering.CartLine) returns String as $Reason
+folder 'Cart'
+begin
+  declare $OnlyDrinks Boolean = true;
+  declare $AllAvailable Boolean = true;
+  loop $CartLine in $CartLines
+  begin
+    retrieve $Product from $CartLine/Ordering.CartLine_Product;
+    set $OnlyDrinks = $OnlyDrinks and $Product/"Kind" = Catalog.ProductKind.DRINK;
+    set $AllAvailable = $AllAvailable and $CartLine/"IsAvailable";
+  end loop;
+  return if not($AllAvailable) then 'Remove unavailable items from your manifest first.'
+    else if $OnlyDrinks then 'Add at least one pizza, side or dessert. Drinks-only orders can''t be deployed.'
+    else '';
+end;
+
+/** Totals, coupon and hints of the cart. */
+create or modify microflow Storefront.DS_Cart ($Ui: Storefront.Ui) returns Storefront.CartView as $CartView
+folder 'Cart'
+begin
+  $GuestSession = call microflow Ordering.Session_Get ();
+  $CartLines = call microflow Ordering.Cart_Lines (GuestSession = $GuestSession);
+  $Totals = call microflow Ordering.Cart_Totals (GuestSession = $GuestSession, CartLines = $CartLines, OrderType = Ordering.OrderType.DELIVERY);
+  $Subtotal = call microflow Catalog.SUB_Money (Cents = $Totals/"Subtotal");
+  $Discount = call microflow Catalog.SUB_Money (Cents = 0 - $Totals/"Discount");
+  $Total = call microflow Catalog.SUB_Money (Cents = $Totals/"Subtotal" - $Totals/"Discount");
+  $ToMinimum = call microflow Catalog.SUB_Money (Cents = $Totals/"MissingForMinimum");
+  $ToFree = call microflow Catalog.SUB_Money (Cents = $Totals/"MissingForFreeDelivery");
+  $BlockReason = call microflow Storefront.SUB_Cart_BlockReason (CartLines = $CartLines);
+  $CartView = create Storefront.CartView ("ItemCount" = $Totals/"ItemCount", "InstalledText" = toString($Totals/"ItemCount") + (if $Totals/"ItemCount" = 1 then ' DEPENDENCY' else ' DEPENDENCIES') + ' INSTALLED',
+    "SubtotalText" = $Subtotal, "DiscountText" = $Discount, "TotalText" = $Total, "HasDiscount" = $Totals/"Discount" > 0,
+    "CouponCode" = $Totals/"CouponCode", "CouponMessage" = $Totals/"CouponMessage", "IsCouponApplied" = $Totals/"CouponState" = Ordering.CouponState.APPLIED,
+    "CouponBadge" = 'VALIDATED (' + (if $Totals/"Discount" > 0 then $Discount else 'FREE_DISPATCH') + ')',
+    "HintKind" = if $Totals/"MissingForMinimum" > 0 then 'warn' else if $Totals/"MissingForFreeDelivery" > 0 then 'info' else 'success',
+    "Hint" = if $Totals/"MissingForMinimum" > 0 then $ToMinimum else $ToFree, "BlockReason" = $BlockReason, "IsBlocked" = $BlockReason != '');
+  return $CartView;
+end;
+
+/** The cart line at a position in the session's cart. */
+create or modify microflow Storefront.SUB_CartLine_Find ($GuestSession: Ordering.GuestSession, $Position: Integer) returns Ordering.CartLine as $CartLine
+folder 'Cart'
+begin
+  retrieve $CartLine from Ordering.CartLine where [Ordering.CartLine_GuestSession = $GuestSession and SortOrder = $Position] first;
+  return $CartLine;
+end;
+
+/** Tells the guest why an item was not added, or only in part. */
+create or modify microflow Storefront.SUB_Toast_Outcome ($Ui: Storefront.Ui, $Outcome: Enum Ordering.CartOutcome)
+folder 'Cart'
+begin
+  case $Outcome
+    when LINE_FULL then
+      call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.WARN, Text = 'The maximum per line is 10.', Link = empty, LinkText = empty);
+    when CART_FULL then
+      call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.WARN, Text = 'A manifest can hold at most 30 items.', Link = empty, LinkText = empty);
+    when UNAVAILABLE then
+      call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.ERROR, Text = '404: OUT_OF_STOCK. This module is not available today.', Link = empty, LinkText = empty);
+    when DONE, (empty) then
+  end case;
+end;
+
+/** + import: adds a product with its default configuration. */
+create or modify microflow Storefront.ACT_Product_Import ($Ui: Storefront.Ui, $ProductCode: String, $Quantity: Integer)
+folder 'Cart'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  retrieve $Product from Catalog.Product where [Code = $ProductCode and Status = 'PUBLISHED'] first;
+  @caption 'On the menu?'
+  if $Product = empty then
+    call microflow Storefront.SUB_Toast_Outcome (Ui = $Ui, Outcome = Ordering.CartOutcome.UNAVAILABLE);
+    change $Ui ("Overlay" = '') refresh;
+    return;
+  end if;
+  $Configuration = call microflow Catalog.SUB_Configuration_Default (Product = $Product);
+  call microflow Catalog.Configuration_Complete (Configuration = $Configuration, Product = $Product);
+  $Outcome = call microflow Ordering.Cart_Add (GuestSession = $GuestSession, Configuration = $Configuration, Quantity = max(1, min(10, $Quantity)), EditedLine = empty);
+  @caption 'Added in full?'
+  if $Outcome = Ordering.CartOutcome.DONE then
+    declare $Missing String = if $Product/"MissingNames" = '' or $Product/"MissingNames" = empty then '' else ' ' + $Product/"MissingNames" + ' are unavailable today and were left out.';
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.SUCCESS, Text = $Product/"Name" + (if $Product/"Kind" = Catalog.ProductKind.PIZZA then ' (Medium 12")' else '') + ' added to the manifest.' + $Missing, Link = 'cart', LinkText = 'View manifest');
+  else
+    call microflow Storefront.SUB_Toast_Outcome (Ui = $Ui, Outcome = $Outcome);
+  end if;
+  call microflow Storefront.SUB_Ui_Fill (Ui = $Ui, GuestSession = $GuestSession);
+  change $Ui ("Overlay" = '') refresh;
+end;
+
+/** Changes the quantity of a cart line by one. */
+create or modify microflow Storefront.ACT_Cart_Step ($Ui: Storefront.Ui, $Position: Integer, $Step: Integer)
+folder 'Cart'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  $CartLine = call microflow Storefront.SUB_CartLine_Find (GuestSession = $GuestSession, Position = $Position);
+  @caption 'Line still there?'
+  if $CartLine != empty then
+    $Outcome = call microflow Ordering.Cart_ChangeQuantity (GuestSession = $GuestSession, CartLine = $CartLine, Step = if $Step > 0 then 1 else -1);
+    call microflow Storefront.SUB_Toast_Outcome (Ui = $Ui, Outcome = $Outcome);
+  end if;
+  call microflow Storefront.SUB_Ui_Fill (Ui = $Ui, GuestSession = $GuestSession);
+  change $Ui ("CouponError" = '') refresh;
+end;
+
+/** rm: removes a cart line. */
+create or modify microflow Storefront.ACT_Cart_Remove ($Ui: Storefront.Ui, $Position: Integer)
+folder 'Cart'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  $CartLine = call microflow Storefront.SUB_CartLine_Find (GuestSession = $GuestSession, Position = $Position);
+  @caption 'Line still there?'
+  if $CartLine != empty then
+    retrieve $Product from $CartLine/Ordering.CartLine_Product;
+    call microflow Ordering.Cart_RemoveLine (GuestSession = $GuestSession, CartLine = $CartLine);
+    call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'Removed ' + $Product/"Name" + ' from MANIFEST.LOCK.', Link = empty, LinkText = empty);
+  end if;
+  call microflow Storefront.SUB_Ui_Fill (Ui = $Ui, GuestSession = $GuestSession);
+  change $Ui ("CouponError" = '') refresh;
+end;
+
+/** rm -rf: empties the cart after the confirmation. */
+create or modify microflow Storefront.ACT_Cart_Clear ($Ui: Storefront.Ui)
+folder 'Cart'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  call microflow Ordering.Cart_Clear (GuestSession = $GuestSession);
+  call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'MANIFEST.LOCK cleared.', Link = empty, LinkText = empty);
+  call microflow Storefront.SUB_Ui_Fill (Ui = $Ui, GuestSession = $GuestSession);
+  change $Ui ("Dialog" = '', "CouponError" = '', "CouponInput" = '') refresh;
+end;
+
+/** Applies the coupon code that was typed. An unknown or expired code is reported and changes nothing. */
+create or modify microflow Storefront.ACT_Coupon_Apply ($Ui: Storefront.Ui)
+folder 'Cart'
+begin
+  declare $Code String = toUpperCase(trim(if $Ui/"CouponInput" = empty then '' else $Ui/"CouponInput"));
+  @caption 'Code typed?'
+  if $Code = '' then
+    change $Ui ("CouponError" = 'Enter a coupon code.') refresh;
+    return;
+  end if;
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  $Totals = call microflow Ordering.Cart_ApplyCoupon (GuestSession = $GuestSession, CouponCode = $Code);
+  @caption 'Valid coupon?'
+  if $Totals/"CouponState" = Ordering.CouponState.INVALID then
+    change $Ui ("CouponInput" = $Code, "CouponError" = $Totals/"CouponMessage") refresh;
+  else
+    change $Ui ("CouponInput" = '', "CouponError" = '', "IsCouponFormOpen" = false) refresh;
+  end if;
+end;
+
+/** Removes the coupon from the cart. */
+create or modify microflow Storefront.ACT_Coupon_Remove ($Ui: Storefront.Ui)
+folder 'Cart'
+begin
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'Coupon ' + $GuestSession/"CouponCode" + ' removed.', Link = empty, LinkText = empty);
+  change $GuestSession ("CouponCode" = empty);
+  commit $GuestSession;
+  change $Ui ("CouponError" = '') refresh;
+end;
+
+-- ---------------------------------------------------------------- item info
+
+/** The product shown in the info panel. */
+create or modify microflow Storefront.DS_Info ($Ui: Storefront.Ui) returns Catalog.Product as $Product
+folder 'Menu'
+begin
+  retrieve $Product from Catalog.Product where [Code = $Ui/InfoCode and Status = 'PUBLISHED'] first;
+  return $Product;
+end;
+
+/** Opens the info panel of a product. */
+create or modify nanoflow Storefront.NF_Info_Open ($Ui: Storefront.Ui, $ProductCode: String)
+folder 'Menu'
+begin
+  change $Ui ("Overlay" = 'info', "InfoCode" = $ProductCode, "InfoQuantity" = 1) refresh;
+end;
+
+/** Changes the quantity in the info panel, between 1 and 10. */
+create or modify nanoflow Storefront.NF_Info_Step ($Ui: Storefront.Ui, $Step: Integer)
+folder 'Menu'
+begin
+  change $Ui ("InfoQuantity" = max(1, min(10, $Ui/"InfoQuantity" + $Step))) refresh;
+end;

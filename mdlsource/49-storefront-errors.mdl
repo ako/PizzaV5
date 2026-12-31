@@ -1,0 +1,44 @@
+mdl 1;
+
+-- Error screens (SCR-40 and SCR-41). The stack traces on them are decoration and always the same.
+
+/** The status line at the bottom of an error screen. The uptime counts from the last reset of the demo data. */
+create or modify microflow Storefront.SUB_Error_Footer ($StatusText: String) returns String as $Text
+folder 'Errors'
+begin
+  retrieve $World from Simulation.WorldState first;
+  declare $Seconds Integer = if $World = empty then 0 else round(secondsBetween($World/"LastResetAt", [%CurrentDateTime%]));
+  $MinutesSeconds = call microflow Simulation.SUB_MinutesSeconds (Seconds = $Seconds mod 3600);
+  return 'LATENCY ' + toString(8 + round(random() * 40)) + ' ms · STATUS ' + $StatusText + ' · UPTIME ' + formatDecimal(floor($Seconds div 3600), '00') + ':' + $MinutesSeconds;
+end;
+
+/** The not-found screen, with the requested path cut off at 60 characters. */
+create or modify microflow Storefront.DS_NotFound ($Ui: Storefront.Ui) returns Storefront.ErrorView as $ErrorView
+folder 'Errors'
+begin
+  $Footer = call microflow Storefront.SUB_Error_Footer (StatusText = '404');
+  declare $Path String = if $Ui/"MissingPath" = empty or $Ui/"MissingPath" = '' then '/menu/pizzas/pineapple-on-mainframe' else $Ui/"MissingPath";
+  $ErrorView = create Storefront.ErrorView ("Path" = if length($Path) > 60 then substring($Path, 0, 60) else $Path, "FooterText" = $Footer);
+  return $ErrorView;
+end;
+
+/** The unexpected-error screen. Its incident number also stands in the server log, right after the error itself. */
+create or modify microflow Storefront.DS_Error () returns Storefront.ErrorView as $ErrorView
+folder 'Errors'
+begin
+  $Code = call java action Ordering.RandomHex (Length = 4);
+  $Moment = call java action Ordering.StoreTime (Moment = [%CurrentDateTime%], Pattern = 'yyyyMMdd-HHmmss');
+  $Footer = call microflow Storefront.SUB_Error_Footer (StatusText = 'SEG_FAULT');
+  $ErrorView = create Storefront.ErrorView ("Incident" = 'ERR-' + $Moment + '-' + toUpperCase($Code), "FooterText" = $Footer);
+  log error node 'Storefront' 'INCIDENT {1} shown to a guest. The cause is the error logged just before this line.' with ({1} = $ErrorView/"Incident");
+  return $ErrorView;
+end;
+
+/** Fails on purpose, to show the unexpected-error screen (see RUN/delivery-notes.md). Changes nothing. */
+create or modify microflow Storefront.DS_Fault () returns Storefront.ErrorView as $ErrorView
+folder 'Errors'
+begin
+  declare $Zero Integer = 0;
+  $ErrorView = create Storefront.ErrorView ("Incident" = toString(1 div $Zero));
+  return $ErrorView;
+end;

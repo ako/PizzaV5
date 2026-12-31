@@ -1,0 +1,9 @@
+.scr-08 {
+  .ok-icon { width: 88px; height: 88px; border-radius: var(--r-lg); background: var(--surface-container); display: flex; align-items: center; justify-content: center; color: var(--success-text); font-size: 34px; font-weight: 700; flex-shrink: 0; box-shadow: var(--glow-l); position: relative; }
+  .ok-icon img { width: 64px; height: 64px; }
+  .ok-icon::after { content: ''; position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 9999px; background: var(--success); box-shadow: 0 0 8px rgba(114,255,112,0.8); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { background: var(--surface-container); border: 1px solid var(--border); border-radius: var(--r-md); padding: 16px; display: grid; gap: 8px; align-content: start; }
+  .hashbox { display: flex; align-items: center; gap: 12px; background: var(--surface-container); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px 16px; flex-wrap: wrap; }
+  @media (max-width: 767px) { .tiles { grid-template-columns: 1fr; } .ok-icon { width: 64px; height: 64px; font-size: 24px; } .ok-icon img { width: 48px; height: 48px; } }
+}
