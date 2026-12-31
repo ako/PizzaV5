@@ -458,7 +458,7 @@ create or modify snippet Storefront.MenuContent (Params: ($Ui: Storefront.Ui)) {
       }
     }
     dataview dv137 (DataSource: microflow Storefront.DS_Cart(Ui = $Ui)) {
-      container ctn138 (Class: 'phone-cartbar', Visible: $currentObject/ItemCount > 0) {
+      container ctn138 (Class: 'phone-cartbar') {
         htmlelement html139 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'inventory_2', Class: 'ms c-primary') {
           attribute at140 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
         }

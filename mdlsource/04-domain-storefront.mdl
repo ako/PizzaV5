@@ -22,7 +22,7 @@ create or modify association Storefront.Toast_Ui from Storefront.Toast to Storef
 /** A line of the cart or of an order, as text. Position finds the line again within the session or order. */
 create or modify non-persistent entity Storefront.LineView (
   "Position": Integer default 0, "OrderNumber": Integer default 0, "ProductCode": String(10), "Name": String(80), "RealName": String(80), "Path": String(100), "ImageFile": String(100), "ImageAlt": String(200),
-  "SizeLabel": String(40), "Mods": String(1000), "Allergens": String(500), "Quantity": Integer default 1, "UnitText": String(20), "AmountText": String(20),
+  "SizeLabel": String(40), "Mods": String(1000), "Parts": String(1000), "Allergens": String(500), "Quantity": Integer default 1, "UnitText": String(20), "AmountText": String(20),
   "IsPizza": Boolean default false, "IsAvailable": Boolean default true, "Problem": String(200), "CanAdd": Boolean default true
 );
 /** The cart: totals, coupon and what still stands in the way of checkout. */

@@ -163,7 +163,7 @@ create or modify snippet Storefront.ReceiptBody (Params: ($OrderView: Storefront
               container ctn103 (Class: 't-small') {
                 dynamictext txt104 (Content: '{1} · ', ContentParams: ({1} = PaymentText))
                 dynamictext txt105 (Content: '{1}', ContentParams: ({1} = PaymentStatus), DynamicClasses: $currentObject/PaymentClass)
-                dynamictext txt106 (Content: ' {1}', ContentParams: ({1} = PaidText), Visible: $currentObject/PaidText != '')
+                dynamictext txt106 (Content: ' {1}', ContentParams: ({1} = PaidText), Class: 'paid-at', Visible: $currentObject/PaidText != '')
               }
               container ctn107 (Class: 't-micro c-muted mt-8') {
                 dynamictext txt108 (Content: '{1}', ContentParams: ({1} = TransactionText))
@@ -233,7 +233,7 @@ create or modify snippet Storefront.ReceiptBody (Params: ($OrderView: Storefront
               dynamictext txt146 (Content: '{1} · {2} · {3}', ContentParams: ({1} = StoreName, {2} = StoreAddress, {3} = StorePhone))
               htmlelement html147 (tagName: '__customTag__', tagNameCustom: 'br') {
               }
-              dynamictext txt148 (Content: 'Demo receipt — no real payment was made. Not a tax invoice.')
+              dynamictext txt148 (Content: 'Demo receipt — no real payment was made.')
             }
           }
         }

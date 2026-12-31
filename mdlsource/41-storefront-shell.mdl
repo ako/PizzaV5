@@ -162,7 +162,7 @@ begin
   $Amount = call microflow Catalog.SUB_Money (Cents = $CartLine/"UnitPrice" * $CartLine/"Quantity");
   declare $IsPizza Boolean = $Product/"Kind" = Catalog.ProductKind.PIZZA;
   $LineView = create Storefront.LineView ("Position" = $CartLine/"SortOrder", "ProductCode" = $Product/"Code", "Name" = $Product/"Name", "RealName" = $Product/"RealName", "Path" = $Product/"ModulePath",
-    "ImageFile" = $Product/"ImageFile", "ImageAlt" = $Product/"ImageAlt", "SizeLabel" = $CartLine/"SizeLabel", "Mods" = replaceAll($CartLine/"Summary", ' · ', ', '), "Allergens" = $Configuration/"AllergenText",
+    "ImageFile" = $Product/"ImageFile", "ImageAlt" = $Product/"ImageAlt", "SizeLabel" = $CartLine/"SizeLabel", "Mods" = replaceAll($CartLine/"Summary", ' · ', ', '), "Parts" = $CartLine/"Summary", "Allergens" = $Configuration/"AllergenText",
     "Quantity" = $CartLine/"Quantity", "UnitText" = $Unit, "AmountText" = $Amount, "IsPizza" = $IsPizza, "IsAvailable" = $CartLine/"IsAvailable", "CanAdd" = $CanAddMore and $CartLine/"Quantity" < 10,
     "Problem" = if $CartLine/"IsAvailable" then '' else if $IsPizza and $Product/"IsOrderable" then '404: OUT_OF_STOCK. An option of this module is no longer available today. Edit or remove it to continue.' else '404: OUT_OF_STOCK. This module is no longer available today. Remove it to continue.');
   return $LineView;

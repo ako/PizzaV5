@@ -32,7 +32,7 @@ create or modify snippet Storefront.PaymentBody (Params: ($Ui: Storefront.Ui, $P
               }
             }
             dynamictext txt22 (Content: 'SIMULATED', Class: 'chip tag-badge')
-            htmlelement html23 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">close</span>', Class: 'icon-btn', Visible: $currentObject/Mode = 'failed' or $currentObject/Mode = 'rolledback') {
+            htmlelement html23 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">close</span>', Class: 'icon-btn flat', Visible: $currentObject/Mode = 'failed' or $currentObject/Mode = 'rolledback') {
               attribute at24 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
               attribute at25 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Close')
               attribute at26 (attributeName: 'data-close', attributeValueType: 'template', attributeValueTemplate: 'true')
@@ -288,546 +288,541 @@ create or modify snippet Storefront.CheckoutBody (Params: ($Ui: Storefront.Ui, $
               htmlelement html39 (tagName: 'h2', Class: 'section-label const-label') {
                 tagcontentcontainer slot40 {
                   dynamictext txt41 (Content: 'const', Class: 'k')
-                  dynamictext txt42 (Content: ' method ')
+                  dynamictext txt42 (Content: ' method')
                   dynamictext txt43 (Content: '=', Class: 'p')
-                  dynamictext txt44 (Content: ' ''', Class: 's')
-                  dynamictext txt45 (Content: 'delivery', Class: 's', Visible: $currentObject/IsDelivery)
-                  dynamictext txt46 (Content: 'pickup', Class: 's', Visible: not($currentObject/IsDelivery))
-                  dynamictext txt47 (Content: '''', Class: 's')
-                  dynamictext txt48 (Content: ';', Class: 'p')
+                  dynamictext txt44 (Content: '''delivery''', Class: 's', Visible: $currentObject/IsDelivery)
+                  dynamictext txt45 (Content: '''pickup''', Class: 's', Visible: not($currentObject/IsDelivery))
+                  dynamictext txt46 (Content: ';', Class: 'p')
                 }
               }
-              htmlelement html49 (tagName: 'div', Class: 'method') {
-                attribute at50 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
-                attribute at51 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Order type')
-                tagcontentcontainer slot52 {
-                  htmlelement html53 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">local_shipping</span><span class="o-title">DELIVERY</span><span class="o-sub">to an address in San Francisco · $3.99, free from $40.00</span>', Class: 'opt') {
-                    attribute at54 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                    attribute at55 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
-                    attribute at56 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $currentObject/IsDelivery then 'true' else 'false')
-                    event ev57 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = 'DELIVERY'))
+              htmlelement html47 (tagName: 'div', Class: 'method') {
+                attribute at48 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
+                attribute at49 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Order type')
+                tagcontentcontainer slot50 {
+                  htmlelement html51 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">local_shipping</span><span class="o-title">DELIVERY</span><span class="o-sub">to an address in San Francisco · $3.99, free from $40.00</span>', Class: 'opt') {
+                    attribute at52 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                    attribute at53 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+                    attribute at54 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $currentObject/IsDelivery then 'true' else 'false')
+                    event ev55 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = 'DELIVERY'))
                   }
-                  htmlelement html58 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">storefront</span><span class="o-title">PICKUP</span><span class="o-sub">at Mission Kitchen · no fee, no minimum</span>', Class: 'opt') {
-                    attribute at59 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                    attribute at60 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
-                    attribute at61 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $currentObject/IsDelivery then 'false' else 'true')
-                    event ev62 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = 'PICKUP'))
-                  }
-                }
-              }
-            }
-          }
-          htmlelement html63 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad', Visible: $currentObject/IsDelivery) {
-            tagcontentcontainer slot64 {
-              htmlelement html65 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">terminal</span>Environment variables (destination)', Class: 'section-label') {
-              }
-              dataview dv66 (DataSource: $Form) {
-                container ctn67 (Class: 'fgrid') {
-                  htmlelement html68 (tagName: 'div', Class: 'field s6', DynamicClasses: if $View/ErrLine1 != empty and $View/ErrLine1 != '' then 'invalid' else '') {
-                    attribute at69 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'line1')
-                    attribute at70 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-line1')
-                    attribute at71 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
-                    tagcontentcontainer slot72 {
-                      htmlelement html73 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'ADDRESS_LINE_1 <span class="c-error" aria-hidden="true">*</span>') {
-                        attribute at74 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-line1')
-                      }
-                      container ctn75 (Class: 'prompt-wrap') {
-                        textbox w76 (Attribute: "Line1", Placeholder: 'Street and number', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
-                      }
-                      htmlelement html77 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: 'Street and number', Class: 'hint') {
-                      }
-                      htmlelement html78 (tagName: 'div', Class: 'field-error', Visible: $View/ErrLine1 != empty and $View/ErrLine1 != '') {
-                        attribute at79 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-line1')
-                        attribute at80 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                        tagcontentcontainer slot81 {
-                          htmlelement html82 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
-                            attribute at83 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          }
-                          dataview dv84 (DataSource: $View) {
-                            dynamictext txt85 (Content: '{1}', ContentParams: ({1} = ErrLine1))
-                          }
-                        }
-                      }
-                    }
-                  }
-                  htmlelement html86 (tagName: 'div', Class: 'field s6') {
-                    attribute at87 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'line2')
-                    attribute at88 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-line2')
-                    tagcontentcontainer slot89 {
-                      htmlelement html90 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'ADDRESS_LINE_2') {
-                        attribute at91 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-line2')
-                      }
-                      container ctn92 (Class: 'prompt-wrap') {
-                        textbox w93 (Attribute: "Line2", Placeholder: 'Apartment, floor, suite (optional)', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
-                      }
-                    }
-                  }
-                  htmlelement html94 (tagName: 'div', Class: 'field s3', DynamicClasses: if $View/ErrCity != empty and $View/ErrCity != '' then 'invalid' else '') {
-                    attribute at95 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'city')
-                    attribute at96 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-level2')
-                    attribute at97 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
-                    tagcontentcontainer slot98 {
-                      htmlelement html99 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CITY <span class="c-error" aria-hidden="true">*</span>') {
-                        attribute at100 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-city')
-                      }
-                      container ctn101 (Class: 'prompt-wrap') {
-                        textbox w102 (Attribute: "City", Placeholder: '', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
-                      }
-                      htmlelement html103 (tagName: 'div', Class: 'field-error', Visible: $View/ErrCity != empty and $View/ErrCity != '') {
-                        attribute at104 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-city')
-                        attribute at105 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                        tagcontentcontainer slot106 {
-                          htmlelement html107 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
-                            attribute at108 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          }
-                          dataview dv109 (DataSource: $View) {
-                            dynamictext txt110 (Content: '{1}', ContentParams: ({1} = ErrCity))
-                          }
-                        }
-                      }
-                    }
-                  }
-                  htmlelement html111 (tagName: 'div', Class: 'field s1', DynamicClasses: if $View/ErrState != empty and $View/ErrState != '' then 'invalid' else '') {
-                    attribute at112 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'state')
-                    attribute at113 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-level1')
-                    attribute at114 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
-                    tagcontentcontainer slot115 {
-                      htmlelement html116 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'STATE <span class="c-error" aria-hidden="true">*</span>') {
-                        attribute at117 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-state')
-                      }
-                      container ctn118 (Class: 'prompt-wrap') {
-                        textbox w119 (Attribute: "State", Placeholder: '', OnChange: call microflow Storefront.ACT_Checkout_Normalize(Form = $Form, View = $View))
-                      }
-                      htmlelement html120 (tagName: 'div', Class: 'field-error', Visible: $View/ErrState != empty and $View/ErrState != '') {
-                        attribute at121 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-state')
-                        attribute at122 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                        tagcontentcontainer slot123 {
-                          htmlelement html124 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
-                            attribute at125 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          }
-                          dataview dv126 (DataSource: $View) {
-                            dynamictext txt127 (Content: '{1}', ContentParams: ({1} = ErrState))
-                          }
-                        }
-                      }
-                    }
-                  }
-                  htmlelement html128 (tagName: 'div', Class: 'field s2', DynamicClasses: if $View/ErrZip != empty and $View/ErrZip != '' then 'invalid' else '') {
-                    attribute at129 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'zip')
-                    attribute at130 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'postal-code')
-                    attribute at131 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
-                    tagcontentcontainer slot132 {
-                      htmlelement html133 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'ZIP_CODE <span class="c-error" aria-hidden="true">*</span>') {
-                        attribute at134 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-zip')
-                      }
-                      container ctn135 (Class: 'prompt-wrap') {
-                        textbox w136 (Attribute: "Zip", Placeholder: '94110', SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 250, OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
-                      }
-                      htmlelement html137 (tagName: 'div', Class: 'field-error', Visible: $View/ErrZip != empty and $View/ErrZip != '') {
-                        attribute at138 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-zip')
-                        attribute at139 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                        tagcontentcontainer slot140 {
-                          htmlelement html141 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
-                            attribute at142 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          }
-                          dataview dv143 (DataSource: $View) {
-                            dynamictext txt144 (Content: '{1}', ContentParams: ({1} = ErrZip))
-                          }
-                        }
-                      }
-                    }
-                  }
-                  htmlelement html145 (tagName: 'div', Class: 'field s6') {
-                    attribute at146 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'notes')
-                    tagcontentcontainer slot147 {
-                      htmlelement html148 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'DELIVERY_NOTES') {
-                        attribute at149 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-notes')
-                      }
-                      container ctn150 (Class: 'prompt-wrap') {
-                        textbox w151 (Attribute: "Notes", Placeholder: '--msg ''Gate code, floor, where to leave it'' (optional)', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
-                      }
-                    }
-                  }
-                }
-              }
-              htmlelement html152 (tagName: 'div', Class: 'field-ok mt-16', Visible: $currentObject/IsZoneOk) {
-                attribute at153 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
-                tagcontentcontainer slot154 {
-                  htmlelement html155 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'check_circle', Class: 'ms sm') {
-                    attribute at156 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                  }
-                  dynamictext txt157 (Content: ' {1}', ContentParams: ({1} = ZoneText))
-                }
-              }
-              htmlelement html158 (tagName: 'div', Class: 'notice error mt-16', Visible: $currentObject/IsZoneOut) {
-                attribute at159 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                tagcontentcontainer slot160 {
-                  htmlelement html161 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'wrong_location', Class: 'ms') {
-                    attribute at162 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                  }
-                  container ctn163 {
-                    htmlelement html164 (tagName: '__customTag__', tagNameCustom: 'strong') {
-                      tagcontentcontainer slot165 {
-                        dynamictext txt166 (Content: '{1}', ContentParams: ({1} = ZoneTitle))
-                      }
-                    }
-                    dynamictext txt167 (Content: ' {1}', ContentParams: ({1} = ZoneText))
-                    container ctn168 (Class: 'row mt-8') {
-                      htmlelement html169 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: 'Switch to pickup', Class: 'btn btn-secondary btn-sm') {
-                        attribute at170 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                        event ev171 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = 'PICKUP'))
-                      }
-                    }
-                  }
-                }
-              }
-              htmlelement html172 (tagName: 'div', Class: 'notice warn mt-16', Visible: $currentObject/IsBelowMinimum) {
-                attribute at173 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
-                tagcontentcontainer slot174 {
-                  htmlelement html175 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'warning', Class: 'ms') {
-                    attribute at176 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                  }
-                  container ctn177 {
-                    dynamictext txt178 (Content: '{1}', ContentParams: ({1} = MinimumText))
+                  htmlelement html56 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">storefront</span><span class="o-title">PICKUP</span><span class="o-sub">at Mission Kitchen · no fee, no minimum</span>', Class: 'opt') {
+                    attribute at57 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                    attribute at58 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radio')
+                    attribute at59 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpression: if $currentObject/IsDelivery then 'false' else 'true')
+                    event ev60 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = 'PICKUP'))
                   }
                 }
               }
             }
           }
-          htmlelement html179 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad', Visible: not($currentObject/IsDelivery)) {
-            tagcontentcontainer slot180 {
-              htmlelement html181 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">storefront</span>Pickup location', Class: 'section-label') {
+          htmlelement html61 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad', Visible: $currentObject/IsDelivery) {
+            tagcontentcontainer slot62 {
+              htmlelement html63 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">terminal</span>Environment variables (destination)', Class: 'section-label') {
               }
-              dataview dv182 (DataSource: microflow Storefront.DS_Store()) {
-                container ctn183 (Class: 'code pre') {
-                  htmlelement html184 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="k">const</span> store <span class="p">= {{</span>') {
+              dataview dv64 (DataSource: $Form) {
+                container ctn65 (Class: 'fgrid') {
+                  htmlelement html66 (tagName: 'div', Class: 'field s6', DynamicClasses: if $View/ErrLine1 != empty and $View/ErrLine1 != '' then 'invalid' else '') {
+                    attribute at67 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'line1')
+                    attribute at68 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-line1')
+                    attribute at69 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
+                    tagcontentcontainer slot70 {
+                      htmlelement html71 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'ADDRESS_LINE_1 <span class="c-error" aria-hidden="true">*</span>') {
+                        attribute at72 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-line1')
+                      }
+                      container ctn73 (Class: 'prompt-wrap') {
+                        textbox w74 (Attribute: "Line1", Placeholder: 'Street and number', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
+                      }
+                      htmlelement html75 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: 'Street and number', Class: 'hint') {
+                      }
+                      htmlelement html76 (tagName: 'div', Class: 'field-error', Visible: $View/ErrLine1 != empty and $View/ErrLine1 != '') {
+                        attribute at77 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-line1')
+                        attribute at78 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                        tagcontentcontainer slot79 {
+                          htmlelement html80 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
+                            attribute at81 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                          }
+                          dataview dv82 (DataSource: $View) {
+                            dynamictext txt83 (Content: '{1}', ContentParams: ({1} = ErrLine1))
+                          }
+                        }
+                      }
+                    }
                   }
-                  container ctn185 {
-                    dynamictext txt186 (Content: ' name: ')
-                    dynamictext txt187 (Content: '''{1}''', ContentParams: ({1} = Name), Class: 's')
-                    dynamictext txt188 (Content: ',', Class: 'p')
+                  htmlelement html84 (tagName: 'div', Class: 'field s6') {
+                    attribute at85 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'line2')
+                    attribute at86 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-line2')
+                    tagcontentcontainer slot87 {
+                      htmlelement html88 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'ADDRESS_LINE_2') {
+                        attribute at89 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-line2')
+                      }
+                      container ctn90 (Class: 'prompt-wrap') {
+                        textbox w91 (Attribute: "Line2", Placeholder: 'Apartment, floor, suite (optional)', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
+                      }
+                    }
                   }
-                  container ctn189 {
-                    dynamictext txt190 (Content: ' address: ')
-                    dynamictext txt191 (Content: '''{1}''', ContentParams: ({1} = Address), Class: 's')
-                    dynamictext txt192 (Content: ',', Class: 'p')
+                  htmlelement html92 (tagName: 'div', Class: 'field s3', DynamicClasses: if $View/ErrCity != empty and $View/ErrCity != '' then 'invalid' else '') {
+                    attribute at93 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'city')
+                    attribute at94 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-level2')
+                    attribute at95 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
+                    tagcontentcontainer slot96 {
+                      htmlelement html97 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CITY <span class="c-error" aria-hidden="true">*</span>') {
+                        attribute at98 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-city')
+                      }
+                      container ctn99 (Class: 'prompt-wrap') {
+                        textbox w100 (Attribute: "City", Placeholder: '', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
+                      }
+                      htmlelement html101 (tagName: 'div', Class: 'field-error', Visible: $View/ErrCity != empty and $View/ErrCity != '') {
+                        attribute at102 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-city')
+                        attribute at103 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                        tagcontentcontainer slot104 {
+                          htmlelement html105 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
+                            attribute at106 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                          }
+                          dataview dv107 (DataSource: $View) {
+                            dynamictext txt108 (Content: '{1}', ContentParams: ({1} = ErrCity))
+                          }
+                        }
+                      }
+                    }
                   }
-                  container ctn193 {
-                    dynamictext txt194 (Content: ' phone: ')
-                    dynamictext txt195 (Content: '''{1}''', ContentParams: ({1} = Phone), Class: 's')
+                  htmlelement html109 (tagName: 'div', Class: 'field s1', DynamicClasses: if $View/ErrState != empty and $View/ErrState != '' then 'invalid' else '') {
+                    attribute at110 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'state')
+                    attribute at111 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'address-level1')
+                    attribute at112 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
+                    tagcontentcontainer slot113 {
+                      htmlelement html114 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'STATE <span class="c-error" aria-hidden="true">*</span>') {
+                        attribute at115 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-state')
+                      }
+                      container ctn116 (Class: 'prompt-wrap') {
+                        textbox w117 (Attribute: "State", Placeholder: '', OnChange: call microflow Storefront.ACT_Checkout_Normalize(Form = $Form, View = $View))
+                      }
+                      htmlelement html118 (tagName: 'div', Class: 'field-error', Visible: $View/ErrState != empty and $View/ErrState != '') {
+                        attribute at119 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-state')
+                        attribute at120 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                        tagcontentcontainer slot121 {
+                          htmlelement html122 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
+                            attribute at123 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                          }
+                          dataview dv124 (DataSource: $View) {
+                            dynamictext txt125 (Content: '{1}', ContentParams: ({1} = ErrState))
+                          }
+                        }
+                      }
+                    }
                   }
-                  htmlelement html196 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="p">}};</span>') {
+                  htmlelement html126 (tagName: 'div', Class: 'field s2', DynamicClasses: if $View/ErrZip != empty and $View/ErrZip != '' then 'invalid' else '') {
+                    attribute at127 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'zip')
+                    attribute at128 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'postal-code')
+                    attribute at129 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
+                    tagcontentcontainer slot130 {
+                      htmlelement html131 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'ZIP_CODE <span class="c-error" aria-hidden="true">*</span>') {
+                        attribute at132 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-zip')
+                      }
+                      container ctn133 (Class: 'prompt-wrap') {
+                        textbox w134 (Attribute: "Zip", Placeholder: '94110', SubmitBehaviour: WhileEditing, SubmitOnInputDelay: 250, OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
+                      }
+                      htmlelement html135 (tagName: 'div', Class: 'field-error', Visible: $View/ErrZip != empty and $View/ErrZip != '') {
+                        attribute at136 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-zip')
+                        attribute at137 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                        tagcontentcontainer slot138 {
+                          htmlelement html139 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
+                            attribute at140 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                          }
+                          dataview dv141 (DataSource: $View) {
+                            dynamictext txt142 (Content: '{1}', ContentParams: ({1} = ErrZip))
+                          }
+                        }
+                      }
+                    }
+                  }
+                  htmlelement html143 (tagName: 'div', Class: 'field s6') {
+                    attribute at144 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'notes')
+                    tagcontentcontainer slot145 {
+                      htmlelement html146 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'DELIVERY_NOTES') {
+                        attribute at147 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-notes')
+                      }
+                      container ctn148 (Class: 'prompt-wrap') {
+                        textbox w149 (Attribute: "Notes", Placeholder: '--msg ''Gate code, floor, where to leave it'' (optional)', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
+                      }
+                    }
                   }
                 }
               }
-              htmlelement html197 (tagName: 'p', Class: 't-small c-muted last-p') {
-                tagcontentcontainer slot198 {
-                  dynamictext txt199 (Content: 'Ready at about ')
-                  htmlelement html200 (tagName: '__customTag__', tagNameCustom: 'strong', Class: 'c-primary') {
-                    tagcontentcontainer slot201 {
-                      dynamictext txt202 (Content: '{1}', ContentParams: ({1} = ReadyText))
+              htmlelement html150 (tagName: 'div', Class: 'field-ok mt-16', Visible: $currentObject/IsZoneOk) {
+                attribute at151 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
+                tagcontentcontainer slot152 {
+                  htmlelement html153 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'check_circle', Class: 'ms sm') {
+                    attribute at154 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                  }
+                  dynamictext txt155 (Content: ' {1}', ContentParams: ({1} = ZoneText))
+                }
+              }
+              htmlelement html156 (tagName: 'div', Class: 'notice error mt-16', Visible: $currentObject/IsZoneOut) {
+                attribute at157 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                tagcontentcontainer slot158 {
+                  htmlelement html159 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'wrong_location', Class: 'ms') {
+                    attribute at160 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                  }
+                  container ctn161 {
+                    htmlelement html162 (tagName: '__customTag__', tagNameCustom: 'strong') {
+                      tagcontentcontainer slot163 {
+                        dynamictext txt164 (Content: '{1}', ContentParams: ({1} = ZoneTitle))
+                      }
+                    }
+                    dynamictext txt165 (Content: ' {1}', ContentParams: ({1} = ZoneText))
+                    container ctn166 (Class: 'row mt-8') {
+                      htmlelement html167 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: 'Switch to pickup', Class: 'btn btn-secondary btn-sm') {
+                        attribute at168 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                        event ev169 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = 'PICKUP'))
+                      }
                     }
                   }
-                  dynamictext txt203 (Content: ' if you pay now (compressed demo time). We show the exact time on the tracking page.')
+                }
+              }
+              htmlelement html170 (tagName: 'div', Class: 'notice warn mt-16', Visible: $currentObject/IsBelowMinimum) {
+                attribute at171 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
+                tagcontentcontainer slot172 {
+                  htmlelement html173 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'warning', Class: 'ms') {
+                    attribute at174 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                  }
+                  container ctn175 {
+                    dynamictext txt176 (Content: '{1}', ContentParams: ({1} = MinimumText))
+                  }
                 }
               }
             }
           }
-          htmlelement html204 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad') {
-            tagcontentcontainer slot205 {
-              htmlelement html206 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">badge</span>Contact', Class: 'section-label') {
+          htmlelement html177 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad', Visible: not($currentObject/IsDelivery)) {
+            tagcontentcontainer slot178 {
+              htmlelement html179 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">storefront</span>Pickup location', Class: 'section-label') {
               }
-              dataview dv207 (DataSource: $Form) {
-                container ctn208 (Class: 'fgrid') {
-                  htmlelement html209 (tagName: 'div', Class: 'field s6', DynamicClasses: if $View/ErrName != empty and $View/ErrName != '' then 'invalid' else '') {
-                    attribute at210 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'name')
-                    attribute at211 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'name')
-                    attribute at212 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
-                    tagcontentcontainer slot213 {
-                      htmlelement html214 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CONTACT_NAME <span class="c-error" aria-hidden="true">*</span>') {
-                        attribute at215 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-name')
-                      }
-                      container ctn216 (Class: 'prompt-wrap') {
-                        textbox w217 (Attribute: "Name", Placeholder: '', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
-                      }
-                      htmlelement html218 (tagName: 'div', Class: 'field-error', Visible: $View/ErrName != empty and $View/ErrName != '') {
-                        attribute at219 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-name')
-                        attribute at220 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                        tagcontentcontainer slot221 {
-                          htmlelement html222 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
-                            attribute at223 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          }
-                          dataview dv224 (DataSource: $View) {
-                            dynamictext txt225 (Content: '{1}', ContentParams: ({1} = ErrName))
-                          }
-                        }
-                      }
-                    }
+              dataview dv180 (DataSource: microflow Storefront.DS_Store()) {
+                container ctn181 (Class: 'code pre') {
+                  htmlelement html182 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="k">const</span> store <span class="p">= {{</span>') {
                   }
-                  htmlelement html226 (tagName: 'div', Class: 'field s3', DynamicClasses: if $View/ErrEmail != empty and $View/ErrEmail != '' then 'invalid' else '') {
-                    attribute at227 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'email')
-                    attribute at228 (attributeName: 'data-type', attributeValueType: 'template', attributeValueTemplate: 'email')
-                    attribute at229 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'email')
-                    attribute at230 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
-                    tagcontentcontainer slot231 {
-                      htmlelement html232 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CONTACT_EMAIL <span class="c-error" aria-hidden="true">*</span>') {
-                        attribute at233 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-email')
-                      }
-                      container ctn234 (Class: 'prompt-wrap') {
-                        textbox w235 (Attribute: "Email", Placeholder: 'you@example.com', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
-                      }
-                      htmlelement html236 (tagName: 'div', Class: 'field-error', Visible: $View/ErrEmail != empty and $View/ErrEmail != '') {
-                        attribute at237 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-email')
-                        attribute at238 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                        tagcontentcontainer slot239 {
-                          htmlelement html240 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
-                            attribute at241 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          }
-                          dataview dv242 (DataSource: $View) {
-                            dynamictext txt243 (Content: '{1}', ContentParams: ({1} = ErrEmail))
-                          }
-                        }
-                      }
-                    }
+                  container ctn183 {
+                    dynamictext txt184 (Content: ' name: ')
+                    dynamictext txt185 (Content: '''{1}''', ContentParams: ({1} = Name), Class: 's')
+                    dynamictext txt186 (Content: ',', Class: 'p')
                   }
-                  htmlelement html244 (tagName: 'div', Class: 'field s3', DynamicClasses: if $View/ErrPhone != empty and $View/ErrPhone != '' then 'invalid' else '') {
-                    attribute at245 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'phone')
-                    attribute at246 (attributeName: 'data-type', attributeValueType: 'template', attributeValueTemplate: 'tel')
-                    attribute at247 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'tel')
-                    attribute at248 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
-                    tagcontentcontainer slot249 {
-                      htmlelement html250 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CONTACT_PHONE <span class="c-error" aria-hidden="true">*</span>') {
-                        attribute at251 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-phone')
-                      }
-                      container ctn252 (Class: 'prompt-wrap') {
-                        textbox w253 (Attribute: "Phone", Placeholder: '(415) 555-0128', OnChange: call microflow Storefront.ACT_Checkout_Normalize(Form = $Form, View = $View))
-                      }
-                      htmlelement html254 (tagName: 'div', Class: 'field-error', Visible: $View/ErrPhone != empty and $View/ErrPhone != '') {
-                        attribute at255 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-phone')
-                        attribute at256 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
-                        tagcontentcontainer slot257 {
-                          htmlelement html258 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
-                            attribute at259 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          }
-                          dataview dv260 (DataSource: $View) {
-                            dynamictext txt261 (Content: '{1}', ContentParams: ({1} = ErrPhone))
-                          }
-                        }
-                      }
-                    }
+                  container ctn187 {
+                    dynamictext txt188 (Content: ' address: ')
+                    dynamictext txt189 (Content: '''{1}''', ContentParams: ({1} = Address), Class: 's')
+                    dynamictext txt190 (Content: ',', Class: 'p')
+                  }
+                  container ctn191 {
+                    dynamictext txt192 (Content: ' phone: ')
+                    dynamictext txt193 (Content: '''{1}''', ContentParams: ({1} = Phone), Class: 's')
+                  }
+                  htmlelement html194 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="p">}};</span>') {
                   }
                 }
               }
-              dynamictext txt262 (Content: 'You can find this order later with the order number and this email.', RenderMode: Paragraph, Class: 't-micro c-muted mt-8 last-p')
+              htmlelement html195 (tagName: 'p', Class: 't-small c-muted last-p') {
+                tagcontentcontainer slot196 {
+                  dynamictext txt197 (Content: 'Ready at about ')
+                  htmlelement html198 (tagName: '__customTag__', tagNameCustom: 'strong', Class: 'c-primary') {
+                    tagcontentcontainer slot199 {
+                      dynamictext txt200 (Content: '{1}', ContentParams: ({1} = ReadyText))
+                    }
+                  }
+                  dynamictext txt201 (Content: ' if you pay now (compressed demo time). We show the exact time on the tracking page.')
+                }
+              }
             }
           }
-          htmlelement html263 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad') {
-            tagcontentcontainer slot264 {
-              htmlelement html265 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<h2 class="section-label last"><span class="ms" aria-hidden="true">lock</span>PAYMENT_PROTOCOL</h2><span class="chip tag-badge">SIMULATED</span>', Class: 'between') {
+          htmlelement html202 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad') {
+            tagcontentcontainer slot203 {
+              htmlelement html204 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">badge</span>Contact', Class: 'section-label') {
               }
-              htmlelement html266 (tagName: 'div', Class: 'pay-list mt-16') {
-                attribute at267 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
-                attribute at268 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Payment method')
-                tagcontentcontainer slot269 {
-                  htmlelement html270 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_PaymentOptions(Method = $currentObject/PaymentMethod, Card = $currentObject/TestCard, Group = 'METHOD'), Class: 'opt') {
-                    attribute at271 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplateRepeat: 'button')
-                    attribute at272 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplateRepeat: 'radio')
-                    attribute at273 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpressionRepeat: if $currentObject/IsSelected then 'true' else 'false')
-                    event ev274 (eventName: 'onClick', eventActionRepeat: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = $currentObject/Code))
-                    tagcontentrepeatcontainer slot275 {
-                      htmlelement html276 (tagName: 'span', Class: 'ms') {
-                        attribute at277 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                        tagcontentcontainer slot278 {
-                          dynamictext txt279 (Content: '{1}', ContentParams: ({1} = Mode))
+              dataview dv205 (DataSource: $Form) {
+                container ctn206 (Class: 'fgrid') {
+                  htmlelement html207 (tagName: 'div', Class: 'field s6', DynamicClasses: if $View/ErrName != empty and $View/ErrName != '' then 'invalid' else '') {
+                    attribute at208 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'name')
+                    attribute at209 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'name')
+                    attribute at210 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
+                    tagcontentcontainer slot211 {
+                      htmlelement html212 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CONTACT_NAME <span class="c-error" aria-hidden="true">*</span>') {
+                        attribute at213 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-name')
+                      }
+                      container ctn214 (Class: 'prompt-wrap') {
+                        textbox w215 (Attribute: "Name", Placeholder: '', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
+                      }
+                      htmlelement html216 (tagName: 'div', Class: 'field-error', Visible: $View/ErrName != empty and $View/ErrName != '') {
+                        attribute at217 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-name')
+                        attribute at218 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                        tagcontentcontainer slot219 {
+                          htmlelement html220 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
+                            attribute at221 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                          }
+                          dataview dv222 (DataSource: $View) {
+                            dynamictext txt223 (Content: '{1}', ContentParams: ({1} = ErrName))
+                          }
                         }
                       }
-                      htmlelement html280 (tagName: 'span') {
-                        tagcontentcontainer slot281 {
-                          dynamictext txt282 (Content: '{1}', ContentParams: ({1} = Name), Class: 'o-title')
-                          htmlelement html283 (tagName: '__customTag__', tagNameCustom: 'br') {
+                    }
+                  }
+                  htmlelement html224 (tagName: 'div', Class: 'field s3', DynamicClasses: if $View/ErrEmail != empty and $View/ErrEmail != '' then 'invalid' else '') {
+                    attribute at225 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'email')
+                    attribute at226 (attributeName: 'data-type', attributeValueType: 'template', attributeValueTemplate: 'email')
+                    attribute at227 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'email')
+                    attribute at228 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
+                    tagcontentcontainer slot229 {
+                      htmlelement html230 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CONTACT_EMAIL <span class="c-error" aria-hidden="true">*</span>') {
+                        attribute at231 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-email')
+                      }
+                      container ctn232 (Class: 'prompt-wrap') {
+                        textbox w233 (Attribute: "Email", Placeholder: 'you@example.com', OnChange: call microflow Storefront.ACT_Checkout_Change(Form = $Form, View = $View))
+                      }
+                      htmlelement html234 (tagName: 'div', Class: 'field-error', Visible: $View/ErrEmail != empty and $View/ErrEmail != '') {
+                        attribute at235 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-email')
+                        attribute at236 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                        tagcontentcontainer slot237 {
+                          htmlelement html238 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
+                            attribute at239 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
                           }
-                          dynamictext txt284 (Content: '{1}', ContentParams: ({1} = SubText), Class: 'o-sub')
+                          dataview dv240 (DataSource: $View) {
+                            dynamictext txt241 (Content: '{1}', ContentParams: ({1} = ErrEmail))
+                          }
+                        }
+                      }
+                    }
+                  }
+                  htmlelement html242 (tagName: 'div', Class: 'field s3', DynamicClasses: if $View/ErrPhone != empty and $View/ErrPhone != '' then 'invalid' else '') {
+                    attribute at243 (attributeName: 'data-field', attributeValueType: 'template', attributeValueTemplate: 'phone')
+                    attribute at244 (attributeName: 'data-type', attributeValueType: 'template', attributeValueTemplate: 'tel')
+                    attribute at245 (attributeName: 'data-ac', attributeValueType: 'template', attributeValueTemplate: 'tel')
+                    attribute at246 (attributeName: 'data-req', attributeValueType: 'template', attributeValueTemplate: 'true')
+                    tagcontentcontainer slot247 {
+                      htmlelement html248 (tagName: '__customTag__', tagNameCustom: 'label', tagContentMode: 'innerHTML', tagContentHTML: 'CONTACT_PHONE <span class="c-error" aria-hidden="true">*</span>') {
+                        attribute at249 (attributeName: 'for', attributeValueType: 'template', attributeValueTemplate: 'f-phone')
+                      }
+                      container ctn250 (Class: 'prompt-wrap') {
+                        textbox w251 (Attribute: "Phone", Placeholder: '(415) 555-0128', OnChange: call microflow Storefront.ACT_Checkout_Normalize(Form = $Form, View = $View))
+                      }
+                      htmlelement html252 (tagName: 'div', Class: 'field-error', Visible: $View/ErrPhone != empty and $View/ErrPhone != '') {
+                        attribute at253 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'e-phone')
+                        attribute at254 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'alert')
+                        tagcontentcontainer slot255 {
+                          htmlelement html256 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'error', Class: 'ms sm') {
+                            attribute at257 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                          }
+                          dataview dv258 (DataSource: $View) {
+                            dynamictext txt259 (Content: '{1}', ContentParams: ({1} = ErrPhone))
+                          }
                         }
                       }
                     }
                   }
                 }
               }
-              container ctn285 (Visible: $currentObject/PaymentMethod = Ordering.PaymentMethod.CARD) {
-                htmlelement html286 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: 'Demo test card', Class: 'field-label mt-16') {
-                  attribute at287 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'tc-l')
-                }
-                htmlelement html288 (tagName: 'div', Class: 'pay-list mt-8') {
-                  attribute at289 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
-                  attribute at290 (attributeName: 'aria-labelledby', attributeValueType: 'template', attributeValueTemplate: 'tc-l')
-                  tagcontentcontainer slot291 {
-                    htmlelement html292 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_PaymentOptions(Method = $currentObject/PaymentMethod, Card = $currentObject/TestCard, Group = 'CARD'), Class: 'opt') {
-                      attribute at293 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplateRepeat: 'button')
-                      attribute at294 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplateRepeat: 'radio')
-                      attribute at295 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpressionRepeat: if $currentObject/IsSelected then 'true' else 'false')
-                      event ev296 (eventName: 'onClick', eventActionRepeat: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = $currentObject/Code))
-                      tagcontentrepeatcontainer slot297 {
-                        htmlelement html298 (tagName: 'span', Class: 'ms') {
-                          attribute at299 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
-                          tagcontentcontainer slot300 {
-                            dynamictext txt301 (Content: '{1}', ContentParams: ({1} = Mode))
-                          }
-                        }
-                        htmlelement html302 (tagName: 'span', Class: 'grow') {
-                          tagcontentcontainer slot303 {
-                            dynamictext txt304 (Content: '{1}', ContentParams: ({1} = Name), Class: 'o-title')
-                          }
-                        }
-                        dynamictext txt305 (Content: '{1}', ContentParams: ({1} = Hint), Class: 'badge', DynamicClasses: if $currentObject/IsDisabled then 'st-failed' else 'st-deployed')
-                      }
-                    }
-                  }
-                }
-              }
-              dynamictext txt306 (Content: 'No card number is ever entered. The chosen test card decides the simulated outcome, so failed payments can be demonstrated.', RenderMode: Paragraph, Class: 't-micro c-muted mt-16 last-p')
+              dynamictext txt260 (Content: 'You can find this order later with the order number and this email.', RenderMode: Paragraph, Class: 't-micro c-muted mt-8 last-p')
             }
           }
-          htmlelement html307 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad', Visible: $currentObject/IsDelivery) {
-            tagcontentcontainer slot308 {
-              htmlelement html309 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">volunteer_activism</span>Courier tip', Class: 'section-label') {
+          htmlelement html261 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad') {
+            tagcontentcontainer slot262 {
+              htmlelement html263 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<h2 class="section-label last"><span class="ms" aria-hidden="true">lock</span>PAYMENT_PROTOCOL</h2><span class="chip tag-badge">SIMULATED</span>', Class: 'between') {
               }
-              htmlelement html310 (tagName: 'div', Class: 'tips') {
-                attribute at311 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
-                attribute at312 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Courier tip')
-                tagcontentcontainer slot313 {
-                  htmlelement html314 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_Tips(View = $View), Class: 'opt') {
-                    attribute at315 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplateRepeat: 'button')
-                    attribute at316 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplateRepeat: 'radio')
-                    attribute at317 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpressionRepeat: if $currentObject/IsSelected then 'true' else 'false')
-                    event ev318 (eventName: 'onClick', eventActionRepeat: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = $currentObject/Code))
-                    tagcontentrepeatcontainer slot319 {
-                      dynamictext txt320 (Content: '{1}', ContentParams: ({1} = Name), Class: 'o-title')
-                      dynamictext txt321 (Content: '{1}', ContentParams: ({1} = SubText), Class: 'o-sub')
+              htmlelement html264 (tagName: 'div', Class: 'pay-list mt-16') {
+                attribute at265 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
+                attribute at266 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Payment method')
+                tagcontentcontainer slot267 {
+                  htmlelement html268 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_PaymentOptions(Method = $currentObject/PaymentMethod, Card = $currentObject/TestCard, Group = 'METHOD'), Class: 'opt') {
+                    attribute at269 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplateRepeat: 'button')
+                    attribute at270 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplateRepeat: 'radio')
+                    attribute at271 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpressionRepeat: if $currentObject/IsSelected then 'true' else 'false')
+                    event ev272 (eventName: 'onClick', eventActionRepeat: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = $currentObject/Code))
+                    tagcontentrepeatcontainer slot273 {
+                      htmlelement html274 (tagName: 'span', Class: 'ms') {
+                        attribute at275 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                        tagcontentcontainer slot276 {
+                          dynamictext txt277 (Content: '{1}', ContentParams: ({1} = Mode))
+                        }
+                      }
+                      htmlelement html278 (tagName: 'span') {
+                        tagcontentcontainer slot279 {
+                          dynamictext txt280 (Content: '{1}', ContentParams: ({1} = Name), Class: 'o-title')
+                          htmlelement html281 (tagName: '__customTag__', tagNameCustom: 'br') {
+                          }
+                          dynamictext txt282 (Content: '{1}', ContentParams: ({1} = SubText), Class: 'o-sub')
+                        }
+                      }
                     }
                   }
                 }
               }
-              dynamictext txt322 (Content: 'Percent of subtotal after discount. Tips go to the courier (simulated).', RenderMode: Paragraph, Class: 't-micro c-muted mt-8 last-p')
+              container ctn283 (Visible: $currentObject/PaymentMethod = Ordering.PaymentMethod.CARD) {
+                htmlelement html284 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: 'Demo test card', Class: 'field-label mt-16') {
+                  attribute at285 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'tc-l')
+                }
+                htmlelement html286 (tagName: 'div', Class: 'pay-list mt-8') {
+                  attribute at287 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
+                  attribute at288 (attributeName: 'aria-labelledby', attributeValueType: 'template', attributeValueTemplate: 'tc-l')
+                  tagcontentcontainer slot289 {
+                    htmlelement html290 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_PaymentOptions(Method = $currentObject/PaymentMethod, Card = $currentObject/TestCard, Group = 'CARD'), Class: 'opt') {
+                      attribute at291 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplateRepeat: 'button')
+                      attribute at292 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplateRepeat: 'radio')
+                      attribute at293 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpressionRepeat: if $currentObject/IsSelected then 'true' else 'false')
+                      event ev294 (eventName: 'onClick', eventActionRepeat: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = $currentObject/Code))
+                      tagcontentrepeatcontainer slot295 {
+                        htmlelement html296 (tagName: 'span', Class: 'ms') {
+                          attribute at297 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+                          tagcontentcontainer slot298 {
+                            dynamictext txt299 (Content: '{1}', ContentParams: ({1} = Mode))
+                          }
+                        }
+                        htmlelement html300 (tagName: 'span', Class: 'grow') {
+                          tagcontentcontainer slot301 {
+                            dynamictext txt302 (Content: '{1}', ContentParams: ({1} = Name), Class: 'o-title')
+                          }
+                        }
+                        dynamictext txt303 (Content: '{1}', ContentParams: ({1} = Hint), Class: 'badge', DynamicClasses: if $currentObject/IsDisabled then 'st-failed' else 'st-deployed')
+                      }
+                    }
+                  }
+                }
+              }
+              dynamictext txt304 (Content: 'No card number is ever entered. The chosen test card decides the simulated outcome, so failed payments can be demonstrated.', RenderMode: Paragraph, Class: 't-micro c-muted mt-16 last-p')
+            }
+          }
+          htmlelement html305 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad', Visible: $currentObject/IsDelivery) {
+            tagcontentcontainer slot306 {
+              htmlelement html307 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">volunteer_activism</span>Courier tip', Class: 'section-label') {
+              }
+              htmlelement html308 (tagName: 'div', Class: 'tips') {
+                attribute at309 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'radiogroup')
+                attribute at310 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Courier tip')
+                tagcontentcontainer slot311 {
+                  htmlelement html312 (tagName: '__customTag__', tagNameCustom: 'button', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_Tips(View = $View), Class: 'opt') {
+                    attribute at313 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplateRepeat: 'button')
+                    attribute at314 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplateRepeat: 'radio')
+                    attribute at315 (attributeName: 'aria-checked', attributeValueType: 'expression', attributeValueExpressionRepeat: if $currentObject/IsSelected then 'true' else 'false')
+                    event ev316 (eventName: 'onClick', eventActionRepeat: call microflow Storefront.ACT_Checkout_Choose(Form = $Form, View = $View, Choice = $currentObject/Code))
+                    tagcontentrepeatcontainer slot317 {
+                      dynamictext txt318 (Content: '{1}', ContentParams: ({1} = Name), Class: 'o-title')
+                      dynamictext txt319 (Content: '{1}', ContentParams: ({1} = SubText), Class: 'o-sub')
+                    }
+                  }
+                }
+              }
+              dynamictext txt320 (Content: 'Percent of subtotal after discount. Tips go to the courier (simulated).', RenderMode: Paragraph, Class: 't-micro c-muted mt-8 last-p')
             }
           }
         }
-        container ctn323 (Class: 'co-right') {
-          container ctn324 (Class: 'term', Visible: $currentObject/IsDelivery) {
-            htmlelement html325 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>live_route_preview</span>', Class: 'term-bar') {
+        container ctn321 (Class: 'co-right') {
+          container ctn322 (Class: 'term', Visible: $currentObject/IsDelivery) {
+            htmlelement html323 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>live_route_preview</span>', Class: 'term-bar') {
             }
-            container ctn326 (Class: 'map-well') {
-              htmlelement html327 (tagName: 'img', Class: 'map-base') {
-                attribute at328 (attributeName: 'src', attributeValueType: 'template', attributeValueTemplate: '/img/illustrations/map-sf-dark.jpg')
-                attribute at329 (attributeName: 'alt', attributeValueType: 'expression', attributeValueExpression: '')
+            container ctn324 (Class: 'map-well') {
+              htmlelement html325 (tagName: 'img', Class: 'map-base') {
+                attribute at326 (attributeName: 'src', attributeValueType: 'template', attributeValueTemplate: '/img/illustrations/map-sf-dark.jpg')
+                attribute at327 (attributeName: 'alt', attributeValueType: 'expression', attributeValueExpression: '')
               }
-              htmlelement html330 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="mk"><span class="ms md" aria-hidden="true">local_pizza</span></span><span class="nm">MISSION_KITCHEN</span>', Class: 'map-pin store', Style: 'left:30%;top:62%') {
+              htmlelement html328 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="mk"><span class="ms md" aria-hidden="true">local_pizza</span></span><span class="nm">MISSION_KITCHEN</span>', Class: 'map-pin store', Style: 'left:30%;top:62%') {
               }
-              htmlelement html331 (tagName: 'div', Class: 'map-pin dest', Visible: $currentObject/IsZoneOk) {
-                attribute at332 (attributeName: 'style', attributeValueType: 'expression', attributeValueExpression: $currentObject/ZoneStyle)
-                tagcontentcontainer slot333 {
-                  htmlelement html334 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">location_on</span>', Class: 'mk') {
-                  }
-                  dynamictext txt335 (Content: 'DESTINATION_LOCK · {1}', ContentParams: ({1} = ZoneTitle), Class: 'nm')
-                }
+              htmlelement html329 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="mk"><span class="ms md" aria-hidden="true">location_on</span></span><span class="nm">DESTINATION_LOCK</span>', Class: 'map-pin dest', Visible: $currentObject/IsZoneOk) {
+                attribute at330 (attributeName: 'style', attributeValueType: 'expression', attributeValueExpression: $currentObject/ZoneStyle)
               }
             }
-            container ctn336 (Class: 'between map-foot') {
-              dynamictext txt337 (Content: 'ESTIMATED_ETA', Class: 't-label c-secondary')
-              dynamictext txt338 (Content: '{1}', ContentParams: ({1} = EtaText), Class: 'c-green strong')
+            container ctn331 (Class: 'between map-foot') {
+              dynamictext txt332 (Content: 'ESTIMATED_ETA', Class: 't-label c-secondary')
+              dynamictext txt333 (Content: '{1}', ContentParams: ({1} = EtaText), Class: 'c-green strong')
             }
           }
-          htmlelement html339 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad') {
-            tagcontentcontainer slot340 {
-              container ctn341 (Class: 'between') {
-                htmlelement html342 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">inventory_2</span>PACKAGE_MANIFEST', Class: 'section-label last') {
+          htmlelement html334 (tagName: '__customTag__', tagNameCustom: 'section', Class: 'panel panel-pad') {
+            tagcontentcontainer slot335 {
+              container ctn336 (Class: 'between') {
+                htmlelement html337 (tagName: 'h2', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">inventory_2</span>PACKAGE_MANIFEST', Class: 'section-label last') {
                 }
-                htmlelement html343 (tagName: 'a', tagContentMode: 'innerHTML', tagContentHTML: 'edit', Class: 't-small') {
-                  attribute at344 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/cart')
-                  attribute at345 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Edit manifest')
-                  event ev346 (eventName: 'onClick', eventAction: show page Storefront.Cart)
+                htmlelement html338 (tagName: 'a', tagContentMode: 'innerHTML', tagContentHTML: 'edit', Class: 't-small') {
+                  attribute at339 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/cart')
+                  attribute at340 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Edit manifest')
+                  event ev341 (eventName: 'onClick', eventAction: show page Storefront.Cart)
                 }
               }
-              container ctn347 (Class: 'mt-8') {
-                htmlelement html348 (tagName: 'div', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_CartLines(Ui = $Ui), Class: 'sum-line') {
-                  tagcontentrepeatcontainer slot349 {
-                    dynamictext txt350 (Content: '{1}×', ContentParams: ({1} = Quantity), Class: 'q')
-                    container ctn351 (Class: 'grow') {
-                      container ctn352 {
-                        dynamictext txt353 (Content: '{1}', ContentParams: ({1} = Name))
+              container ctn342 (Class: 'mt-8') {
+                htmlelement html343 (tagName: 'div', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_CartLines(Ui = $Ui), Class: 'sum-line') {
+                  tagcontentrepeatcontainer slot344 {
+                    dynamictext txt345 (Content: '{1}×', ContentParams: ({1} = Quantity), Class: 'q')
+                    container ctn346 (Class: 'grow') {
+                      container ctn347 {
+                        dynamictext txt348 (Content: '{1}', ContentParams: ({1} = Name))
                       }
-                      container ctn354 (Class: 't-micro c-muted') {
-                        dynamictext txt355 (Content: '{1}', ContentParams: ({1} = Mods))
+                      container ctn349 (Class: 't-micro c-muted') {
+                        dynamictext txt350 (Content: '{1}', ContentParams: ({1} = Parts))
                       }
                     }
-                    dynamictext txt356 (Content: '{1}', ContentParams: ({1} = AmountText))
+                    dynamictext txt351 (Content: '{1}', ContentParams: ({1} = AmountText))
                   }
                 }
               }
-              container ctn357 (Class: 't-small mt-8', DynamicClasses: if $currentObject/IsCouponApplied then 'c-green' else 'c-warn', Visible: $currentObject/CouponText != '') {
-                dynamictext txt358 (Content: '{1}', ContentParams: ({1} = CouponText))
+              container ctn352 (Class: 't-small mt-8', DynamicClasses: if $currentObject/IsCouponApplied then 'c-green' else 'c-warn', Visible: $currentObject/CouponText != '') {
+                dynamictext txt353 (Content: '{1}', ContentParams: ({1} = CouponText))
               }
-              container ctn359 (Class: 'mt-16') {
-                container ctn360 (Class: 'sum-row') {
-                  dynamictext txt361 (Content: 'SUBTOTAL_PAYLOAD', Class: 'lbl')
-                  dynamictext txt362 (Content: '{1}', ContentParams: ({1} = SubtotalText))
+              container ctn354 (Class: 'mt-16') {
+                container ctn355 (Class: 'sum-row') {
+                  dynamictext txt356 (Content: 'SUBTOTAL_PAYLOAD', Class: 'lbl')
+                  dynamictext txt357 (Content: '{1}', ContentParams: ({1} = SubtotalText))
                 }
-                container ctn363 (Class: 'sum-row discount', Visible: $currentObject/HasDiscount) {
-                  dynamictext txt364 (Content: 'DISCOUNT ({1})', ContentParams: ({1} = CouponCode), Class: 'lbl')
-                  dynamictext txt365 (Content: '{1}', ContentParams: ({1} = DiscountText))
+                container ctn358 (Class: 'sum-row discount', Visible: $currentObject/HasDiscount) {
+                  dynamictext txt359 (Content: 'DISCOUNT ({1})', ContentParams: ({1} = CouponCode), Class: 'lbl')
+                  dynamictext txt360 (Content: '{1}', ContentParams: ({1} = DiscountText))
                 }
-                container ctn366 (Class: 'sum-row', Visible: $currentObject/IsDelivery) {
-                  dynamictext txt367 (Content: 'PIPELINE_TRANSIT_FEE', Class: 'lbl')
-                  htmlelement html368 (tagName: 'span') {
-                    tagcontentcontainer slot369 {
-                      dynamictext txt370 (Content: '{1}', ContentParams: ({1} = FeeText))
-                      dynamictext txt371 (Content: ' {1}', ContentParams: ({1} = FeeNote), Class: 't-micro c-green', Visible: $currentObject/FeeNote != '')
+                container ctn361 (Class: 'sum-row', Visible: $currentObject/IsDelivery) {
+                  dynamictext txt362 (Content: 'PIPELINE_TRANSIT_FEE', Class: 'lbl')
+                  htmlelement html363 (tagName: 'span') {
+                    tagcontentcontainer slot364 {
+                      dynamictext txt365 (Content: '{1}', ContentParams: ({1} = FeeText))
+                      dynamictext txt366 (Content: ' {1}', ContentParams: ({1} = FeeNote), Class: 't-micro c-green', Visible: $currentObject/FeeNote != '')
                     }
                   }
                 }
-                container ctn372 (Class: 'sum-row') {
-                  dynamictext txt373 (Content: 'SALES_TAX (8.625%)', Class: 'lbl')
-                  dynamictext txt374 (Content: '{1}', ContentParams: ({1} = TaxText))
+                container ctn367 (Class: 'sum-row') {
+                  dynamictext txt368 (Content: 'SALES_TAX (8.625%)', Class: 'lbl')
+                  dynamictext txt369 (Content: '{1}', ContentParams: ({1} = TaxText))
                 }
-                container ctn375 (Class: 'sum-row', Visible: $currentObject/IsDelivery) {
-                  dynamictext txt376 (Content: '{1}', ContentParams: ({1} = TipLabel), Class: 'lbl')
-                  dynamictext txt377 (Content: '{1}', ContentParams: ({1} = TipText))
+                container ctn370 (Class: 'sum-row', Visible: $currentObject/IsDelivery) {
+                  dynamictext txt371 (Content: '{1}', ContentParams: ({1} = TipLabel), Class: 'lbl')
+                  dynamictext txt372 (Content: '{1}', ContentParams: ({1} = TipText))
                 }
-                container ctn378 (Class: 'sum-total') {
-                  dynamictext txt379 (Content: 'EXEC_TOTAL', Class: 't-label')
-                  htmlelement html380 (tagName: 'span', Class: 't-price-lg c-primary') {
-                    attribute at381 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'total')
-                    tagcontentcontainer slot382 {
-                      dynamictext txt383 (Content: '{1}', ContentParams: ({1} = TotalText))
+                container ctn373 (Class: 'sum-total') {
+                  dynamictext txt374 (Content: 'EXEC_TOTAL', Class: 't-label')
+                  htmlelement html375 (tagName: 'span', Class: 't-price-lg c-primary') {
+                    attribute at376 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'total')
+                    tagcontentcontainer slot377 {
+                      dynamictext txt378 (Content: '{1}', ContentParams: ({1} = TotalText))
                     }
                   }
                 }
               }
-              htmlelement html384 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">bolt</span>Execute Order --force', Class: 'btn btn-primary btn-lg btn-block mt-16 hide-phone') {
-                attribute at385 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                attribute at386 (attributeName: 'data-busy', attributeValueType: 'template', attributeValueTemplate: 'true')
-                attribute at387 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Place order and pay {1}', attributeValueTemplateParams: ({1} = TotalText))
-                attribute at388 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $currentObject/ProblemText != '' or ($currentObject/IsDelivery and ($currentObject/IsBelowMinimum or $currentObject/IsZoneOut)) then 'disabled' else '')
-                event ev389 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Execute(Ui = $Ui, Form = $Form, View = $View))
+              htmlelement html379 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">bolt</span>Execute Order --force', Class: 'btn btn-primary btn-lg btn-block mt-16 hide-phone') {
+                attribute at380 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                attribute at381 (attributeName: 'data-busy', attributeValueType: 'template', attributeValueTemplate: 'true')
+                attribute at382 (attributeName: 'data-after', attributeValueType: 'template', attributeValueTemplate: 'true')
+                attribute at383 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Place order and pay {1}', attributeValueTemplateParams: ({1} = TotalText))
+                attribute at384 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $currentObject/ProblemText != '' or ($currentObject/IsDelivery and ($currentObject/IsBelowMinimum or $currentObject/IsZoneOut)) then 'disabled' else '')
+                event ev385 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Execute(Ui = $Ui, Form = $Form, View = $View))
               }
-              dynamictext txt390 (Content: 'Executing creates the order and starts the simulated payment. No real charge is made.', RenderMode: Paragraph, Class: 't-micro c-muted mt-8 last-p')
+              dynamictext txt386 (Content: 'Executing creates the order and starts the simulated payment. No real charge is made.', RenderMode: Paragraph, Class: 't-micro c-muted mt-8 last-p')
             }
           }
         }
       }
-      container ctn391 (Class: 'phone-exec') {
-        container ctn392 {
-          htmlelement html393 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: 'EXEC_TOTAL', Class: 't-micro c-muted') {
+      container ctn387 (Class: 'phone-exec') {
+        container ctn388 {
+          htmlelement html389 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: 'EXEC_TOTAL', Class: 't-micro c-muted') {
           }
-          container ctn394 (Class: 'price') {
-            dynamictext txt395 (Content: '{1}', ContentParams: ({1} = TotalText))
+          container ctn390 (Class: 'price') {
+            dynamictext txt391 (Content: '{1}', ContentParams: ({1} = TotalText))
           }
         }
-        htmlelement html396 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">bolt</span>Execute Order --force', Class: 'btn btn-primary btn-lg') {
-          attribute at397 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-          attribute at398 (attributeName: 'data-busy', attributeValueType: 'template', attributeValueTemplate: 'true')
-          attribute at399 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Place order and pay {1}', attributeValueTemplateParams: ({1} = TotalText))
-          attribute at400 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $currentObject/ProblemText != '' or ($currentObject/IsDelivery and ($currentObject/IsBelowMinimum or $currentObject/IsZoneOut)) then 'disabled' else '')
-          event ev401 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Execute(Ui = $Ui, Form = $Form, View = $View))
+        htmlelement html392 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms" aria-hidden="true">bolt</span>Execute Order --force', Class: 'btn btn-primary btn-lg') {
+          attribute at393 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+          attribute at394 (attributeName: 'data-busy', attributeValueType: 'template', attributeValueTemplate: 'true')
+          attribute at395 (attributeName: 'data-after', attributeValueType: 'template', attributeValueTemplate: 'true')
+          attribute at396 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Place order and pay {1}', attributeValueTemplateParams: ({1} = TotalText))
+          attribute at397 (attributeName: 'disabled', attributeValueType: 'expression', attributeValueExpression: if $currentObject/ProblemText != '' or ($currentObject/IsDelivery and ($currentObject/IsBelowMinimum or $currentObject/IsZoneOut)) then 'disabled' else '')
+          event ev398 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Checkout_Execute(Ui = $Ui, Form = $Form, View = $View))
         }
       }
     }

@@ -1,7 +1,7 @@
 <mx-snippet name="Storefront.CartPanel" params="$Ui: Storefront.Ui"><mx-view data="$Ui"><div class="scr-05">
 <div class="scrim drawer-scrim" on:click="call microflow Storefront.ACT_Cart_Close(Ui = $currentObject)"></div>
 <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-t">
-<div class="drawer-head"><div class="between nowrap"><div class="row nowrap"><span class="ms c-green" aria-hidden="true">inventory_2</span><div><h2 class="t-h2 c-primary" id="cart-t">MANIFEST.LOCK <span class="sr-only">— your cart</span></h2>
+<div class="drawer-head"><div class="between nowrap"><div class="row nowrap g10"><span class="ms c-green" aria-hidden="true">inventory_2</span><div><h2 class="t-h2 c-primary" id="cart-t">MANIFEST.LOCK <span class="sr-only">— your cart</span></h2>
   <div class="t-small c-muted"><span class="c-green" if="@CartCount = 1">1 DEPENDENCY INSTALLED</span><span class="c-green" if="@CartCount > 1">{{CartCount}} DEPENDENCIES INSTALLED</span><span if="@CartCount = 0">0 DEPENDENCIES INSTALLED</span></div></div></div>
   <button class="btn btn-ghost btn-sm" type="button" data-close="true" aria-label="Close cart" on:click="call microflow Storefront.ACT_Cart_Close(Ui = $currentObject)"><span class="ms sm" aria-hidden="true">close</span>[x] SIGINT</button></div></div>
 <div class="drawer-body center" if="@CartCount = 0"><div class="empty-art"><img class="illus" src="/img/illustrations/empty-cart.png" alt=""/></div><h3 class="t-h3 mt-16">MANIFEST.LOCK is empty</h3><p class="t-small c-muted"><span class="cm">// No dependencies installed. Import a module from the menu to start a build.</span></p></div>
@@ -10,13 +10,13 @@
 <div class="drawer-body">
   <div class="cline" for="microflow Storefront.DS_CartLines(Ui = $Ui)" class:="if @IsAvailable then '' else 'unavail'">
     <div class="cline-top"><div class="img-frame"><img src="/img/products/{{ImageFile}}" alt="{{ImageAlt}}" loading="lazy"/></div>
-      <div><div class="nm">{{Name}}</div><div class="t-micro c-muted">{{RealName}} · {{Path}}</div><div class="mods">{{Mods}}</div><div class="t-micro c-muted mt-8">Allergens: {{Allergens}}</div>
+      <div><div class="nm">{{Name}}</div><div class="t-micro c-muted"><span class="real">{{RealName}} · </span>{{Path}}</div><div class="mods">{{Mods}}</div><div class="t-micro c-muted mt-8">Allergens: {{Allergens}}</div>
         <div class="field-error mt-8" if="not(@IsAvailable)"><span class="ms sm" aria-hidden="true">error</span>{{Problem}}</div></div>
       <div class="amt"><div class="price">{{AmountText}}</div><div class="t-micro c-muted">{{UnitText}}/unit</div></div></div>
     <div class="between"><div class="stepper" role="group" aria-label="Quantity of {{Name}}"><span class="lbl">instances:</span><button type="button" aria-label="Decrease quantity" title="{{Name}}: one less" disabled:="if @Quantity &lt;= 1 then 'disabled' else ''" on:click="call microflow Storefront.ACT_Cart_Step(Ui = $Ui, Position = $currentObject/Position, Step = -1)">−</button><span class="val">{{Quantity}}</span><button type="button" aria-label="Increase quantity" title:="if @CanAdd then 'One more' else if @Quantity >= 10 then 'The maximum per line is 10.' else 'A manifest can hold at most 30 items.'" disabled:="if @CanAdd then '' else 'disabled'" on:click="call microflow Storefront.ACT_Cart_Step(Ui = $Ui, Position = $currentObject/Position, Step = 1)">+</button></div>
       <div class="row tight"><a if="@IsPizza" class="btn btn-ghost btn-sm" href="/p/cart/{{Position}}" aria-label="Edit {{Name}}" on:click="call nanoflow Storefront.NF_Go_EditLine(Line = $currentObject/Position)"><span class="ms sm" aria-hidden="true">tune</span>edit</a><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove {{Name}} from cart" on:click="call microflow Storefront.ACT_Cart_Remove(Ui = $Ui, Position = $currentObject/Position)"><span class="ms sm" aria-hidden="true">delete</span>rm</button></div></div>
   </div>
-  <div class="coupon"><div class="field-label"><span>$ coupon --apply</span></div>
+  <div class="coupon"><div class="field-label mb-8"><span>$ coupon --apply</span></div>
     <div if="@CouponCode != empty"><div class="between"><span class="c-primary strong">{{CouponCode}}</span><span class="badge st-deployed" if="@IsCouponApplied"><span class="ms sm" aria-hidden="true">verified</span>{{CouponBadge}}</span><span class="badge st-staged" if="not(@IsCouponApplied)">NOT_APPLIED</span></div>
       <div class="t-small mt-8 c-green" if="@IsCouponApplied">&gt;&gt; {{CouponMessage}}</div><div class="t-small mt-8 c-warn" if="not(@IsCouponApplied)">{{CouponMessage}}</div>
       <div class="t-micro c-muted mt-8" if="not(@IsCouponApplied)">The code stays attached and applies automatically once the condition is met. It does not block your order.</div>

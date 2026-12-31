@@ -6,7 +6,7 @@
     "test": "playwright test",
     "journeys": "playwright test --project=journeys",
     "pixels": "playwright test --project=desktop --project=tablet --project=phone",
-    "reference": "TARGET=prototype playwright test --project=desktop --project=tablet --project=phone --update-snapshots"
+    "reference": "TARGET=prototype playwright test --project=desktop --project=tablet --project=phone --update-snapshots=all"
   },
   "devDependencies": { "playwright": "1.63.0" }
 }

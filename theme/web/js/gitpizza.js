@@ -200,9 +200,20 @@
   window.fetch = function () { began(); var p = realFetch.apply(this, arguments); p.then(ended, function () { lostConnection = Date.now(); ended(); }); return p; };
   var realSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function () { began(); this.addEventListener('loadend', ended, { once: true }); return realSend.apply(this, arguments); };
+  var lastClick = 0, passing = false;
+  function whenIdle(target, since) {
+    if ((pending || Date.now() - lastClick < 200) && Date.now() - since < 5000) { setTimeout(function () { whenIdle(target, since); }, 50); return; }
+    var b = find(target); if (!b) return;
+    b.removeAttribute('aria-busy'); passing = true; b.click(); passing = false;
+  }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-busy]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('[data-busy]'); if (!b) { lastClick = Date.now(); return; }
     if (b.getAttribute('aria-busy') === 'true') { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    // a choice made just before is saved first, so that the action sees it (a test card and then Execute, for example)
+    if (b.hasAttribute('data-after') && !passing && (pending || Date.now() - lastClick < 200)) {
+      e.preventDefault(); e.stopImmediatePropagation(); b.setAttribute('aria-busy', 'true');
+      whenIdle(describe(b), Date.now()); return;
+    }
     b.setAttribute('aria-busy', 'true');
     setTimeout(function () { if (!pending) b.removeAttribute('aria-busy'); }, 400);
   }, true);

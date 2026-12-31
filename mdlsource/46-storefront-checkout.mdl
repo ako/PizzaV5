@@ -54,7 +54,7 @@ begin
 end;
 
 /** Keeps the form and the choices in the session, so that a change of order type or a reload loses nothing. */
-create or modify microflow Storefront.SUB_Checkout_Store ($Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView, $GuestSession: Ordering.GuestSession)
+create or modify microflow Storefront.SUB_Checkout_Store ($Form: Storefront.CheckoutForm, $GuestSession: Ordering.GuestSession)
 folder 'Checkout'
 begin
   $Line1 = call microflow Storefront.SUB_Clean (Text = $Form/"Line1");
@@ -67,8 +67,7 @@ begin
   $Email = call microflow Storefront.SUB_Clean (Text = $Form/"Email");
   $Phone = call microflow Storefront.SUB_Phone_Format (Phone = $Form/"Phone");
   $CleanPhone = call microflow Storefront.SUB_Clean (Text = $Phone);
-  change $GuestSession ("Line1" = $Line1, "Line2" = $Line2, "City" = $City, "State" = toUpperCase($State), "Zip" = $Zip, "Notes" = $Notes, "ContactName" = $Name, "ContactEmail" = $Email, "ContactPhone" = $CleanPhone,
-    "OrderType" = $View/"OrderType", "PaymentMethod" = $View/"PaymentMethod", "TestCard" = $View/"TestCard", "Tip" = $View/"Tip");
+  change $GuestSession ("Line1" = $Line1, "Line2" = $Line2, "City" = $City, "State" = toUpperCase($State), "Zip" = $Zip, "Notes" = $Notes, "ContactName" = $Name, "ContactEmail" = $Email, "ContactPhone" = $CleanPhone);
   commit $GuestSession;
 end;
 
@@ -161,10 +160,11 @@ create or modify microflow Storefront.SUB_Checkout_Update ($Form: Storefront.Che
 folder 'Checkout'
 begin
   $GuestSession = call microflow Ordering.Session_GetForUpdate ();
-  call microflow Storefront.SUB_Checkout_Store (Form = $Form, View = $View, GuestSession = $GuestSession);
+  call microflow Storefront.SUB_Checkout_Store (Form = $Form, GuestSession = $GuestSession);
   $CartLines = call microflow Ordering.Cart_Lines (GuestSession = $GuestSession);
   $Problem = call microflow Storefront.SUB_Checkout_Problem (CartLines = $CartLines);
-  change $View ("IsDelivery" = $View/"OrderType" = Ordering.OrderType.DELIVERY, "ProblemText" = $Problem);
+  change $View ("OrderType" = $GuestSession/"OrderType", "PaymentMethod" = $GuestSession/"PaymentMethod", "TestCard" = $GuestSession/"TestCard", "Tip" = $GuestSession/"Tip",
+    "IsDelivery" = $GuestSession/"OrderType" = Ordering.OrderType.DELIVERY, "ProblemText" = $Problem);
   call microflow Storefront.SUB_Checkout_Validate (View = $View, GuestSession = $GuestSession);
   call microflow Storefront.SUB_Checkout_Zone (View = $View, GuestSession = $GuestSession);
   call microflow Storefront.SUB_Checkout_Amounts (View = $View, GuestSession = $GuestSession, CartLines = $CartLines);
@@ -174,8 +174,7 @@ end;
 create or modify microflow Storefront.DS_CheckoutView ($Form: Storefront.CheckoutForm) returns Storefront.CheckoutView as $View
 folder 'Checkout'
 begin
-  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
-  $View = create Storefront.CheckoutView ("OrderType" = $GuestSession/"OrderType", "PaymentMethod" = $GuestSession/"PaymentMethod", "TestCard" = $GuestSession/"TestCard", "Tip" = $GuestSession/"Tip");
+  $View = create Storefront.CheckoutView ();
   call microflow Storefront.SUB_Checkout_Update (Form = $Form, View = $View);
   return $View;
 end;
@@ -197,16 +196,18 @@ begin
   call microflow Storefront.ACT_Checkout_Change (Form = $Form, View = $View);
 end;
 
-/** Chooses delivery or pickup, a payment method, a test card or a tip. */
+/** Chooses delivery or pickup, a payment method, a test card or a tip. The session keeps the choice, so that a field that is saved at the same moment cannot undo it. */
 create or modify microflow Storefront.ACT_Checkout_Choose ($Form: Storefront.CheckoutForm, $View: Storefront.CheckoutView, $Choice: String)
 folder 'Checkout'
 begin
-  change $View (
-    "OrderType" = if $Choice = 'DELIVERY' then Ordering.OrderType.DELIVERY else if $Choice = 'PICKUP' then Ordering.OrderType.PICKUP else $View/"OrderType",
-    "PaymentMethod" = if $Choice = 'CARD' then Ordering.PaymentMethod.CARD else if $Choice = 'APPLE_PAY' then Ordering.PaymentMethod.APPLE_PAY else if $Choice = 'GOOGLE_PAY' then Ordering.PaymentMethod.GOOGLE_PAY else $View/"PaymentMethod",
+  $GuestSession = call microflow Ordering.Session_GetForUpdate ();
+  change $GuestSession (
+    "OrderType" = if $Choice = 'DELIVERY' then Ordering.OrderType.DELIVERY else if $Choice = 'PICKUP' then Ordering.OrderType.PICKUP else $GuestSession/"OrderType",
+    "PaymentMethod" = if $Choice = 'CARD' then Ordering.PaymentMethod.CARD else if $Choice = 'APPLE_PAY' then Ordering.PaymentMethod.APPLE_PAY else if $Choice = 'GOOGLE_PAY' then Ordering.PaymentMethod.GOOGLE_PAY else $GuestSession/"PaymentMethod",
     "TestCard" = if $Choice = 'VISA_4242' then Ordering.TestCard.VISA_4242 else if $Choice = 'MASTERCARD_4444' then Ordering.TestCard.MASTERCARD_4444 else if $Choice = 'VISA_0002' then Ordering.TestCard.VISA_0002
-      else if $Choice = 'VISA_9995' then Ordering.TestCard.VISA_9995 else if $Choice = 'AMEX_0005' then Ordering.TestCard.AMEX_0005 else $View/"TestCard",
-    "Tip" = if $Choice = 'NONE' then Ordering.TipOption.NONE else if $Choice = 'TEN' then Ordering.TipOption.TEN else if $Choice = 'FIFTEEN' then Ordering.TipOption.FIFTEEN else if $Choice = 'TWENTY' then Ordering.TipOption.TWENTY else $View/"Tip");
+      else if $Choice = 'VISA_9995' then Ordering.TestCard.VISA_9995 else if $Choice = 'AMEX_0005' then Ordering.TestCard.AMEX_0005 else $GuestSession/"TestCard",
+    "Tip" = if $Choice = 'NONE' then Ordering.TipOption.NONE else if $Choice = 'TEN' then Ordering.TipOption.TEN else if $Choice = 'FIFTEEN' then Ordering.TipOption.FIFTEEN else if $Choice = 'TWENTY' then Ordering.TipOption.TWENTY else $GuestSession/"Tip");
+  commit $GuestSession;
   call microflow Storefront.ACT_Checkout_Change (Form = $Form, View = $View);
 end;
 
