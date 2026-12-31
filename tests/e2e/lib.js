@@ -58,16 +58,32 @@ async function fill(page, values) {
 }
 const execute = page => page.getByRole('button', { name: /^Place order and pay/ }).filter({ visible: true });
 /** Checks out the cart that is there and waits for the confirmation. Returns the order number, such as MX-1050. */
-async function order(page, { pickup = false, address = ADDRESS, contact = CONTACT, card } = {}) {
+async function order(page, { pickup = false, address = ADDRESS, contact = CONTACT, card, stay = false } = {}) {
   await open(page, 'checkout');
   if (pickup) await page.getByRole('radio', { name: /PICKUP/ }).click();
   await fill(page, pickup ? contact : { ...address, ...contact });
   if (card) await page.getByRole('radio', { name: card }).click();
   await execute(page).click();
-  if (card && !/4242|4444|Pay/.test(card)) return null;
+  if (stay) { await page.locator('.scr-07 .modal').waitFor(); return 'MX-' + db(`select ordernumber from "ordering$pizzaorder" where contactemail = '${contact.email}' order by 1 desc limit 1`); }
   await page.waitForURL(/confirmation/, { timeout: 20_000 });
   return page.url().match(/(\d+)$/)[1].replace(/^/, 'MX-');
 }
+/** An email address that no other order has. */
+const someone = () => ({ ...CONTACT, email: `guest-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com` });
+/** Pays with a card that fails and waits for the failure. */
+async function failPayment(page, options = {}) {
+  const number = await order(page, { card: /0002/, stay: true, ...options, contact: options.contact || someone() });
+  await page.getByRole('button', { name: /^Retry payment/ }).waitFor({ timeout: 25_000 });
+  return number;
+}
+/** What the log of an order says, oldest line first; also the lines a guest does not see. */
+const orderLog = order => db(`select '[' || l.tag || '] ' || l.message from "ordering$logline" l join "ordering$pizzaorder" o on o.id = l."ordering$logline_pizzaorder" where o.ordernumber = ${number(order)} order by l.sequence`).split('\n');
+/** The status changes of an order, as FROM -> TO by ACTOR. */
+const history = order => db(`select coalesce(h.fromstatus, '') || ' -> ' || h.tostatus from "ordering$statuschange" h join "ordering$pizzaorder" o on o.id = h."ordering$statuschange_pizzaorder" where o.ordernumber = ${number(order)} order by h.sequence`).split('\n');
+/** Fields of an order. */
+const orderRow = (order, fields) => db(`select ${fields} from "ordering$pizzaorder" where ordernumber = ${number(order)}`);
+/** Lines of the log of the server that contain a text. */
+const serverLog = text => require('fs').readFileSync(process.env.RUNTIME_LOG || require('path').join(__dirname, '../../.mxcli/runtime.log'), 'utf8').split('\n').filter(l => l.includes(text));
 /** Runs a statement on the database of the local app. Tests use it only to skip waiting time and to prepare a situation. */
 function db(sql) {
   const { execFileSync } = require('child_process');
@@ -143,4 +159,4 @@ async function coupon(page, code) {
 /** The rows of a list of amounts, by their label. */
 const amount = (page, label) => page.locator('.sum-row, .sum-total').filter({ hasText: label });
 const PHONE = { width: 390, height: 844 }, TABLET = { width: 820, height: 1180 }, DESKTOP = { width: 1440, height: 900 };
-module.exports = { amount, addPizza, exampleA, exampleB, coupon, configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
+module.exports = { someone, failPayment, orderLog, history, orderRow, serverLog, amount, addPizza, exampleA, exampleB, coupon, configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };

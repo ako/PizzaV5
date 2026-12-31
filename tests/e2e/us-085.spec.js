@@ -1,5 +1,5 @@
 // US-085 Contact details
-const { test, expect, open, add, fill, execute, ADDRESS } = require('./lib');
+const { test, expect, open, add, fill, execute, settled, ADDRESS } = require('./lib');
 
 test('name, email and phone are required and checked', async ({ page }) => {
   await add(page, 'pizzas', 'Inferno Payload');
@@ -20,4 +20,19 @@ test('name, email and phone are required and checked', async ({ page }) => {
   await execute(page).click();
   await expect(main).toContainText('CONTACT_NAME is required');
   await expect(page).toHaveURL(/checkout/);
+});
+
+test('a filled email address can be replaced while the page answers', async ({ page }) => {
+  await add(page, 'pizzas', 'Inferno Payload');
+  await open(page, 'checkout');
+  const email = page.getByLabel(/^CONTACT_EMAIL/);
+  await expect(email).toHaveAttribute('inputmode', 'email');
+  for (const address of ['first@example.com', 'second@example.com']) {
+    await page.getByLabel(/^CONTACT_NAME/).fill('Kim ' + address[0]);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(address, { delay: 30 });
+    await expect(email).toHaveValue(address);
+    await page.keyboard.press('Tab');
+    await settled(page);
+  }
 });

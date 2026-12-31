@@ -166,7 +166,8 @@
       var i = f.querySelector('input, textarea'); if (!i) return;
       var id = f.getAttribute('data-field'), bad = f.classList.contains('invalid');
       if (i.id !== 'f-' + id) i.id = 'f-' + id;
-      if (f.dataset.type) i.type = f.dataset.type;
+      // not the type of the input: Mendix sets it back on every render, and each change loses the selection of who is typing
+      if (f.dataset.type) { i.setAttribute('inputmode', f.dataset.type); i.setAttribute('autocapitalize', 'off'); i.setAttribute('spellcheck', 'false'); }
       if (f.dataset.ac) i.setAttribute('autocomplete', f.dataset.ac);
       if (f.dataset.req) i.setAttribute('aria-required', 'true');
       if (bad) { i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'e-' + id); } else { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); }
