@@ -203,12 +203,14 @@
   var realSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function () { began(); this.addEventListener('loadend', ended, { once: true }); return realSend.apply(this, arguments); };
   var lastClick = 0, passing = false;
+  // an answer still has to be handled when it has just arrived
+  function busy() { return pending || Date.now() - lastEnded < 100 || Date.now() - lastClick < 200; }
   function whenIdle(target, since) {
-    if ((pending || Date.now() - lastClick < 200) && Date.now() - since < 5000) { setTimeout(function () { whenIdle(target, since); }, 50); return; }
+    if (busy() && Date.now() - since < 5000) { setTimeout(function () { whenIdle(target, since); }, 50); return; }
     var b = find(target); if (!b) return;
     b.removeAttribute('aria-busy'); passing = true; b.click(); passing = false;
   }
-  // every choice in the configurator builds on the one before, so quick clicks wait for their turn
+  // every choice in the configurator and the checkout builds on the one before, so quick clicks wait for their turn
   var turns = [], turnStarted = 0;
   // a click has had its turn once its requests are answered and handled, or when it made none
   function turnOver() {
@@ -224,7 +226,7 @@
     setTimeout(nextTurn, 20);
   }
   document.addEventListener('click', function (e) {
-    var b = !passing && e.target.closest && e.target.closest('.conf button'); if (!b) return;
+    var b = !passing && e.target.closest && e.target.closest('.conf button, .co button:not([data-busy])'); if (!b) return;
     if (!turns.length && turnOver()) { turnStarted = Date.now(); return; }
     e.preventDefault(); e.stopImmediatePropagation();
     turns.push({ node: b, target: describe(b) }); if (turns.length === 1) nextTurn();
@@ -233,7 +235,7 @@
     var b = e.target.closest && e.target.closest('[data-busy]'); if (!b) { lastClick = Date.now(); return; }
     if (b.getAttribute('aria-busy') === 'true') { e.preventDefault(); e.stopImmediatePropagation(); return; }
     // a choice made just before is saved first, so that the action sees it (a test card and then Execute, for example)
-    if (b.hasAttribute('data-after') && !passing && (pending || Date.now() - lastClick < 200)) {
+    if (b.hasAttribute('data-after') && !passing && busy()) {
       e.preventDefault(); e.stopImmediatePropagation(); b.setAttribute('aria-busy', 'true');
       whenIdle(describe(b), Date.now()); return;
     }

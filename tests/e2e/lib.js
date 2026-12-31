@@ -3,24 +3,25 @@ const { test: base, expect } = require('playwright/test');
 
 /** Signs the guest session out. A trial license admits only a few sessions at a time, so a test never leaves one behind. */
 async function signOut(page) {
-  if (process.env.TARGET === 'prototype' || page.isClosed()) return;
-  await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
-  await page.context().setOffline(false).catch(() => {});
-  await page.waitForFunction(() => window.mx && window.mx.logout && window.mx.session && window.mx.session.sessionData, null, { timeout: 5000 }).catch(() => {});
-  await page.route('**/xas/**', r => /get_session_data/.test(r.request().postData() || '') ? r.abort() : r.fallback());
-  const logout = async () => {
-    const done = page.waitForResponse(r => /"logout"/.test(r.request().postData() || ''), { timeout: 2000 }).then(() => true, () => false);
-    await page.evaluate(() => { window.mx.logout(); }).catch(() => {});
-    return done;
-  };
-  if (await logout()) return;
-  await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
-  await page.goto('/p/lookup').catch(() => {});
-  await page.locator('#f-order').waitFor({ timeout: 5000 }).catch(() => {});
-  await logout();
+  if (process.env.TARGET === 'prototype') return;
+  const { token, tokens } = watch(page);
+  if (!page.isClosed()) await page.goto('about:blank').catch(() => {});
+  if (token) await page.context().request.post('/xas/', { headers: { 'x-csrf-token': token }, data: { action: 'logout', params: {} } }).catch(() => {}); // a request that was still under way can keep a session alive
+  if (!process.env.NO_DB && tokens.size) db(`delete from "system$session" where csrftoken in (${[...tokens].map(t => `'${t.replace(/[^\w-]/g, '')}'`)})`);
+}
+/** Counts the requests of a page to the runtime, so that a test can wait until all are answered. */
+function watch(page) {
+  if (page.traffic) return page.traffic;
+  const t = page.traffic = { open: new Set(), last: 0, token: '', tokens: new Set() };
+  page.on('request', r => {
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) t.open.clear(); // the old document is gone, and its requests with it
+    if (r.url().includes('/xas/')) { t.open.add(r); t.last = Date.now(); t.token = r.headers()['x-csrf-token'] || t.token; if (t.token) t.tokens.add(t.token); }
+  });
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, r => { if (t.open.delete(r)) t.last = Date.now(); });
+  return t;
 }
 const test = base.extend({
-  page: async ({ page }, use) => { await use(page); await signOut(page); },
+  page: async ({ page }, use) => { watch(page); await use(page); await signOut(page); },
 });
 
 const ADDRESS = { line1: '2290 Mission Street', line2: 'Apt 5', city: 'San Francisco', state: 'CA', zip: '94110' };
@@ -34,7 +35,9 @@ async function open(page, path) {
 }
 /** Waits until the client has no request under way for a moment. */
 async function settled(page) {
-  await page.waitForLoadState('networkidle').catch(() => {});
+  const t = watch(page), start = Date.now();
+  await page.waitForTimeout(80);
+  while ((t.open.size || Date.now() - t.last < 200) && Date.now() - start < 10_000) await page.waitForTimeout(40);
   await page.evaluate(() => document.fonts.ready.then(() => true));
 }
 const quickAdd = (page, name) => page.getByRole('button', { name: new RegExp('^Add ' + name) }).first();
