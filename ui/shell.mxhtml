@@ -1,4 +1,4 @@
-<mx-snippet name="Storefront.ShellTop" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
+<mx-snippet doc="Header with the search box and the cart button." name="Storefront.ShellTop" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
 <a class="skip-link" href="#main">Skip to content</a>
 <div class="conn-banner" role="alert" if="@IsOffline"><span class="ms sm" aria-hidden="true">wifi_off</span><span><strong>CONNECTION_LOST //</strong> Live updates paused. Reconnecting…</span></div>
 <div class="demo-banner" role="note"><span class="txt"><strong>DEMO MODE //</strong> <span class="hide-phone">Payments, kitchen and delivery are simulated. No real orders, no real charges.</span><span class="only-phone">Simulated orders &amp; payments</span></span></div>
@@ -19,7 +19,7 @@
 </header>
 </mx-view></mx-snippet>
 
-<mx-snippet name="Storefront.ShellSidebar" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
+<mx-snippet doc="Navigation, store status and the active order." name="Storefront.ShellSidebar" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
 <aside class="sidebar" aria-label="Project Explorer"><div class="sb-head"><div class="t-label c-primary">Project Explorer</div><div class="t-small c-muted mt-8">src/pizza-mxdev/</div></div>
 <nav aria-label="Project Explorer">
   <a href="/" class:="if @Screen = 'home' then 'active' else ''" on:click="show page Storefront.Home"><span class="ms md" aria-hidden="true">folder</span>Root</a>
@@ -38,13 +38,13 @@
 <div class="sb-foot"><a class="btn btn-secondary btn-block" href="/p/menu/pizzas" title="Start a new order" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')"><span class="ms md" aria-hidden="true">add</span>New Branch</a></div></aside>
 </mx-view></mx-snippet>
 
-<mx-snippet name="Storefront.StatusBadge" params="$Status: Storefront.Ui"><mx-view data="$Status">
+<mx-snippet doc="Status of the store." name="Storefront.StatusBadge" params="$Status: Storefront.Ui"><mx-view data="$Status">
 <span class="badge" if="@OrderStatus != empty" class:="if @OrderStatus = Ordering.OrderStatus.PAYMENT_PENDING then 'st-staged' else if @OrderStatus = Ordering.OrderStatus.PAYMENT_FAILED or @OrderStatus = Ordering.OrderStatus.CANCELLED then 'st-failed' else if @OrderStatus = Ordering.OrderStatus.QUEUED then 'st-queued' else if @OrderStatus = Ordering.OrderStatus.BAKING then 'st-baking' else if @OrderStatus = Ordering.OrderStatus.QA_CHECK then 'st-qa' else if @OrderStatus = Ordering.OrderStatus.DELIVERED or @OrderStatus = Ordering.OrderStatus.PICKED_UP then 'st-deployed' else 'st-dispatch'" title="{{OrderStatus}}"><span aria-hidden="true">●</span>
 <span if="@OrderStatus = Ordering.OrderStatus.PAYMENT_PENDING">STAGED</span><span if="@OrderStatus = Ordering.OrderStatus.PAYMENT_FAILED">PAYMENT_FAILED</span><span if="@OrderStatus = Ordering.OrderStatus.QUEUED">QUEUED</span><span if="@OrderStatus = Ordering.OrderStatus.BAKING">BAKING</span><span if="@OrderStatus = Ordering.OrderStatus.QA_CHECK">QA_CHECK</span><span if="@OrderStatus = Ordering.OrderStatus.READY_FOR_DISPATCH">DISPATCH_READY</span><span if="@OrderStatus = Ordering.OrderStatus.READY_FOR_PICKUP">READY_TO_PULL</span><span if="@OrderStatus = Ordering.OrderStatus.OUT_FOR_DELIVERY">IN_TRANSIT</span><span if="@OrderStatus = Ordering.OrderStatus.DELIVERED">DEPLOYED</span><span if="@OrderStatus = Ordering.OrderStatus.PICKED_UP">PULLED</span><span if="@OrderStatus = Ordering.OrderStatus.CANCELLED">ROLLED_BACK</span>
 <span class="sr-only"> ({{OrderStatus}})</span></span>
 </mx-view></mx-snippet>
 
-<mx-snippet name="Storefront.ShellBottom" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
+<mx-snippet doc="Footer, tab bar, dialogs and the short messages." name="Storefront.ShellBottom" params="$Ui: Storefront.Ui"><mx-view data="$Ui">
 <footer class="app-footer"><div class="f-brand"><img src="/img/brand/logo-mark.svg" alt="" width="32" height="32"/><div><div>{{StoreLine}}</div><div class="t-micro c-muted">./git-pizza-mxdev --version 1.0.0</div></div></div>
   <nav aria-label="Footer"><a href="/p/menu/pizzas" title="Menu" on:click="call nanoflow Storefront.NF_Go_Menu(Category = 'pizzas')">menu.ts</a><a if="@HasOrder" href="/p/order/{{OrderCode}}" title="Track order" on:click="call nanoflow Storefront.NF_Go_Order(Number = $currentObject/OrderCode)">track.log</a><a if="not(@HasOrder)" href="/p/lookup" title="Track order" on:click="show page Storefront.Lookup">track.log</a><a href="#allergens" title="Allergen information" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = 'allergens')">allergens.md</a></nav></footer>
 <nav class="bottom-nav" aria-label="Phone tabs">

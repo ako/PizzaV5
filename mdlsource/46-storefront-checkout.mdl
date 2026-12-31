@@ -67,8 +67,7 @@ begin
   $Email = call microflow Storefront.SUB_Clean (Text = $Form/"Email");
   $Phone = call microflow Storefront.SUB_Phone_Format (Phone = $Form/"Phone");
   $CleanPhone = call microflow Storefront.SUB_Clean (Text = $Phone);
-  change $GuestSession ("Line1" = $Line1, "Line2" = $Line2, "City" = $City, "State" = toUpperCase($State), "Zip" = $Zip, "Notes" = $Notes, "ContactName" = $Name, "ContactEmail" = $Email, "ContactPhone" = $CleanPhone);
-  commit $GuestSession;
+  change $GuestSession ("Line1" = $Line1, "Line2" = $Line2, "City" = $City, "State" = toUpperCase($State), "Zip" = $Zip, "Notes" = $Notes, "ContactName" = $Name, "ContactEmail" = $Email, "ContactPhone" = $CleanPhone) commit;
 end;
 
 /** Checks the contact details and, for a delivery, the address. The messages are empty until the guest has pressed Execute. */
@@ -206,8 +205,7 @@ begin
     "PaymentMethod" = if $Choice = 'CARD' then Ordering.PaymentMethod.CARD else if $Choice = 'APPLE_PAY' then Ordering.PaymentMethod.APPLE_PAY else if $Choice = 'GOOGLE_PAY' then Ordering.PaymentMethod.GOOGLE_PAY else $GuestSession/"PaymentMethod",
     "TestCard" = if $Choice = 'VISA_4242' then Ordering.TestCard.VISA_4242 else if $Choice = 'MASTERCARD_4444' then Ordering.TestCard.MASTERCARD_4444 else if $Choice = 'VISA_0002' then Ordering.TestCard.VISA_0002
       else if $Choice = 'VISA_9995' then Ordering.TestCard.VISA_9995 else if $Choice = 'AMEX_0005' then Ordering.TestCard.AMEX_0005 else $GuestSession/"TestCard",
-    "Tip" = if $Choice = 'NONE' then Ordering.TipOption.NONE else if $Choice = 'TEN' then Ordering.TipOption.TEN else if $Choice = 'FIFTEEN' then Ordering.TipOption.FIFTEEN else if $Choice = 'TWENTY' then Ordering.TipOption.TWENTY else $GuestSession/"Tip");
-  commit $GuestSession;
+    "Tip" = if $Choice = 'NONE' then Ordering.TipOption.NONE else if $Choice = 'TEN' then Ordering.TipOption.TEN else if $Choice = 'FIFTEEN' then Ordering.TipOption.FIFTEEN else if $Choice = 'TWENTY' then Ordering.TipOption.TWENTY else $GuestSession/"Tip") commit;
   call microflow Storefront.ACT_Checkout_Change (Form = $Form, View = $View);
 end;
 

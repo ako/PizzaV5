@@ -4,33 +4,40 @@ mdl 1;
 -- Money is stored in whole cents everywhere in the app.
 
 create module Catalog;
+alter module Catalog set documentation 'The menu: products, options, ingredients, allergens, and the price of a configuration. Depends on nothing.';
 create or modify module role Catalog.Guest description 'Reads the published menu through microflows';
 
+/** What a product is. Only a pizza can be configured. */
 create or modify enumeration Catalog.ProductKind ("PIZZA" 'Pizza', "SIDE" 'Side', "DRINK" 'Drink', "DESSERT" 'Dessert');
+/** Guests see published products only. */
 create or modify enumeration Catalog.ProductStatus ("DRAFT" 'Draft', "PUBLISHED" 'Published', "ARCHIVED" 'Archived');
+/** Sizes of a pizza; every other product has the regular size. */
 create or modify enumeration Catalog.ProductSize ("SMALL" 'Small 10"', "MEDIUM" 'Medium 12"', "LARGE" 'Large 14"', "REGULAR" 'Regular');
+/** How hot a product is, shown as peppers and as text. */
 create or modify enumeration Catalog.SpiceLevel ("NONE" 'None', "MILD" 'Mild', "MEDIUM" 'Medium', "HOT" 'Hot');
+/** The choices of the configurator, each its own card. */
 create or modify enumeration Catalog.OptionGroup ("CRUST" 'Crust', "SAUCE" 'Sauce', "CHEESE" 'Cheese', "EXTRA" 'Extra');
+/** How an option is priced: its own surcharge, or the shared price of a standard or premium extra per size. */
 create or modify enumeration Catalog.PriceClass ("FLAT" 'Flat surcharge', "STANDARD" 'Standard extra', "PREMIUM" 'Premium extra');
 
 /** A menu category, shown as a file tab. */
 create or modify persistent entity Catalog.Category (
-  "Code": String(20) not null, "FileName": String(40), "Name": String(60), "Icon": String(40), "SortOrder": Integer default 0
+  "Code": String(20) not null error message 'Enter a code.' unique error message 'This code is already in use.', "FileName": String(40), "Name": String(60), "Icon": String(40), "SortOrder": Integer default 0
 ) index ("Code");
 
 /** The 14 allergens the kitchen declares. */
-create or modify persistent entity Catalog.Allergen ("Code": String(20) not null, "Name": String(60), "SortOrder": Integer default 0);
+create or modify persistent entity Catalog.Allergen ("Code": String(20) not null error message 'Enter a code.' unique error message 'This code is already in use.', "Name": String(60), "SortOrder": Integer default 0);
 
 /** An ingredient with its allergens (comma separated codes) and stock state. */
 create or modify persistent entity Catalog.Ingredient (
-  "Code": String(40) not null, "Name": String(80), "Allergens": String(200),
+  "Code": String(40) not null error message 'Enter a code.' unique error message 'This code is already in use.', "Name": String(80), "Allergens": String(200),
   "IsVegetarian": Boolean default false, "IsVegan": Boolean default false, "IsInStock": Boolean default true
 ) index ("Code");
 
 /** A crust, sauce, cheese or extra that can be chosen for a pizza.
     IngredientCode repeats the code of the associated ingredient, so that a configuration is computed without a query per option. */
 create or modify persistent entity Catalog.MenuOption (
-  "Code": String(10) not null, "ModuleKey": String(40), "Name": String(80), "OptionGroup": Enum Catalog.OptionGroup,
+  "Code": String(10) not null error message 'Enter a code.' unique error message 'This code is already in use.', "ModuleKey": String(40), "Name": String(80), "OptionGroup": Enum Catalog.OptionGroup,
   "Description": String(200), "VersionTag": String(30), "PriceClass": Enum Catalog.PriceClass,
   "PriceSmall": Integer default 0, "PriceMedium": Integer default 0, "PriceLarge": Integer default 0, "IngredientCode": String(40),
   "ForSmall": Boolean default true, "ForMedium": Boolean default true, "ForLarge": Boolean default true, "SortOrder": Integer default 0
@@ -39,7 +46,7 @@ create or modify persistent entity Catalog.MenuOption (
 /** A product on the menu. A size without a price is not offered.
     The Default* attributes describe the default configuration; they are derived from the recipe when the menu is loaded. */
 create or modify persistent entity Catalog.Product (
-  "Code": String(10) not null, "Name": String(80), "RealName": String(80), "ModuleKey": String(60), "VersionTag": String(20),
+  "Code": String(10) not null error message 'Enter a code.' unique error message 'This code is already in use.', "Name": String(80), "RealName": String(80), "ModuleKey": String(60), "VersionTag": String(20),
   "Kind": Enum Catalog.ProductKind, "Status": Enum Catalog.ProductStatus default 'PUBLISHED', "SortOrder": Integer default 0,
   "IsFeatured": Boolean default false, "IsSoldOut": Boolean default false,
   "ShortDescription": String(200), "Description": String(1000), "Serving": String(80), "Caffeine": String(20),
@@ -58,10 +65,10 @@ create or modify persistent entity Catalog.Product (
 /** One ingredient of a pizza recipe, on top of its crust, sauce and cheese. */
 create or modify persistent entity Catalog.RecipeItem ("IngredientCode": String(40), "SortOrder": Integer default 0, "IsRemovable": Boolean default true, "IsFinishing": Boolean default false);
 
-create or modify association Catalog.Product_Category from Catalog.Product to Catalog.Category on delete restrict;
-create or modify association Catalog.MenuOption_Ingredient from Catalog.MenuOption to Catalog.Ingredient on delete restrict;
+create or modify association Catalog.Product_Category from Catalog.Product to Catalog.Category on delete restrict error message 'This category still has products.';
+create or modify association Catalog.MenuOption_Ingredient from Catalog.MenuOption to Catalog.Ingredient on delete restrict error message 'This ingredient is still used by an option.';
 create or modify association Catalog.RecipeItem_Product from Catalog.RecipeItem to Catalog.Product on delete cascade;
-create or modify association Catalog.RecipeItem_Ingredient from Catalog.RecipeItem to Catalog.Ingredient on delete restrict;
+create or modify association Catalog.RecipeItem_Ingredient from Catalog.RecipeItem to Catalog.Ingredient on delete restrict error message 'This ingredient is still used in a recipe.';
 
 /** A configured product, by code. Extras and Removed are '|'-delimited, e.g. '|EX-09|EX-21|'.
     Two lines with the same ConfigKey are the same thing to the kitchen and are merged in the cart. */

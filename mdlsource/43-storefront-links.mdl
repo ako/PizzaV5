@@ -36,10 +36,3 @@ folder 'Links'
 begin
   show page Storefront.Order (Number = 'MX-' + toString($OrderNumber));
 end;
-
-/** Opens the receipt of an order by its bare number. */
-create or modify nanoflow Storefront.NF_Go_ReceiptNumber ($OrderNumber: Integer)
-folder 'Links'
-begin
-  show page Storefront.Receipt (Number = 'MX-' + toString($OrderNumber));
-end;

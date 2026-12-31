@@ -227,8 +227,7 @@ begin
     return;
   end if;
   $NextAt = call microflow Simulation.SUB_After (Start = [%CurrentDateTime%], Seconds = 96 + random() * 48);
-  change $World ("NextSpawnAt" = $NextAt);
-  commit $World;
+  change $World ("NextSpawnAt" = $NextAt) commit;
   retrieve $Open from Ordering.PizzaOrder where [Source = 'SIMULATOR' and Status != 'DELIVERED' and Status != 'PICKED_UP' and Status != 'CANCELLED'];
   $OpenCount = count $Open;
   @caption 'Room for another?'
@@ -246,8 +245,7 @@ begin
   if $World = empty or $World/"NextHousekeepingAt" > [%CurrentDateTime%] then
     return;
   end if;
-  change $World ("NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10));
-  commit $World;
+  change $World ("NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10)) commit;
   declare $Limit DateTime = addHours([%CurrentDateTime%], -24);
   retrieve $OldOrders from Ordering.PizzaOrder where [Source = 'SIMULATOR' and (CompletedAt < $Limit or CancelledAt < $Limit)] limit 1000;
   $OrderCount = count $OldOrders;
@@ -304,8 +302,7 @@ begin
   @caption 'Delivered?'
   if $TargetStatus = Ordering.OrderStatus.DELIVERED then
     call microflow Simulation.Order_Deliver (PizzaOrder = $PizzaOrder, DeliveredAt = $PizzaOrder/"NextStepAt");
-    change $Courier ("Status" = Simulation.CourierStatus.AVAILABLE, "NextStepAt" = empty, Simulation.Courier_PizzaOrder = empty);
-    commit $Courier;
+    change $Courier ("Status" = Simulation.CourierStatus.AVAILABLE, "NextStepAt" = empty, Simulation.Courier_PizzaOrder = empty) commit;
   end if;
 end;
 
@@ -373,8 +370,7 @@ begin
     PlacedAt = if $SeedOrder/"PlacedAt" != empty then $SeedOrder/"PlacedAt" else addSeconds([%CurrentDateTime%], 0 - $SeedOrder/"AgeSeconds"), IsSeed = true);
   call microflow Simulation.SUB_Seed_Advance (PizzaOrder = $PizzaOrder, SeedOrder = $SeedOrder);
   retrieve $Seeded from Ordering.PizzaOrder where [id = $PizzaOrder] first;
-  change $Seeded ("IsSeed" = false);
-  commit $Seeded;
+  change $Seeded ("IsSeed" = false) commit;
 end;
 
 /** Removes all data of the shop and its visitors. */
@@ -473,8 +469,7 @@ begin
     $New = create Simulation.WorldState ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10));
     commit $New;
   else
-    change $Existing ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10));
-    commit $Existing;
+    change $Existing ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10)) commit;
   end if;
   call microflow Simulation.SUB_Event_Record (EventType = Simulation.EventType.RESET, Message = 'Demo data reset by ' + $ResetBy);
   retrieve $Orders from Ordering.PizzaOrder;

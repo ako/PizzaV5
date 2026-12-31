@@ -8,7 +8,7 @@ module.exports = defineConfig({
   timeout: 45_000,
   workers: 3,
   fullyParallel: true,
-  reporter: [['list']],
+  reporter: [['list'], ['./journey-log.js']],
   outputDir: '../../.mxcli/e2e-results',
   snapshotPathTemplate: 'reference/{projectName}/{arg}{ext}',
   expect: { timeout: 10_000, toHaveScreenshot: { threshold: 0.2, animations: 'disabled', caret: 'hide', scale: 'css' } },

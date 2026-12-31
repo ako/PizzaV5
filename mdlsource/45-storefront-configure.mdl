@@ -7,8 +7,7 @@ create or modify microflow Storefront.ACT_Configure_Open ($ModuleKey: String, $R
 folder 'Configurator'
 begin
   $GuestSession = call microflow Ordering.Session_GetForUpdate ();
-  change $GuestSession ("ReturnTo" = $ReturnTo);
-  commit $GuestSession;
+  change $GuestSession ("ReturnTo" = $ReturnTo) commit;
   show page Storefront.Configure (ModuleKey = $ModuleKey);
 end;
 

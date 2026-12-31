@@ -6,7 +6,7 @@
 Every element becomes a native widget: a plain <div> a container, text a text widget,
 anything that needs a real tag, attributes or events an HTML Element widget.
 
-  <mx-page name= title= url= layout= params= class=> / <mx-snippet name= params=>
+  <mx-page doc= name= title= url= layout= params= class=> / <mx-snippet name= params=>
   <mx-view data="microflow X.DS(...)">      data view
   <mx-call snippet="X.Y" params="A = $B"/>  snippet call
   <mx-raw> ... </mx-raw>                    literal MDL widgets
@@ -236,6 +236,7 @@ class Gen:
             if 'url' in a: p.append(f"Url: '{a['url']}'")
             if a.get('class'): p.append(f"Class: '{a['class']}'")
             h = f"create or modify page {a['name']} ({', '.join(p)})"
+        if a.get('doc'): self.emit(0, f"/** {unescape(a['doc'])} */")
         self.emit(0, h + ' {'); self.kids(n, 1); self.emit(0, '};'); self.emit(0, '')
 
 

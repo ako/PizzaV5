@@ -35,8 +35,7 @@ end;
 create or modify microflow Storefront.SUB_Toast_ForNextScreen ($GuestSession: Ordering.GuestSession, $Kind: Enum Ordering.ToastKind, $Text: String, $Link: String)
 folder 'Shell'
 begin
-  change $GuestSession ("ToastKind" = $Kind, "ToastText" = $Text, "ToastLink" = $Link);
-  commit $GuestSession;
+  change $GuestSession ("ToastKind" = $Kind, "ToastText" = $Text, "ToastLink" = $Link) commit;
 end;
 
 /** Fills in what the frame shows: cart count and the latest order of the session. */
@@ -66,8 +65,7 @@ begin
   @caption 'Session to update?'
   if $GuestSession/"ToastText" != empty or $GuestSession/"LastSeenAt" < addMinutes([%CurrentDateTime%], -1) then
     $Locked = call microflow Ordering.Session_GetForUpdate ();
-    change $Locked ("LastSeenAt" = [%CurrentDateTime%], "ToastText" = empty, "ToastLink" = empty);
-    commit $Locked;
+    change $Locked ("LastSeenAt" = [%CurrentDateTime%], "ToastText" = empty, "ToastLink" = empty) commit;
   end if;
   return $Ui;
 end;
@@ -341,8 +339,7 @@ folder 'Cart'
 begin
   $GuestSession = call microflow Ordering.Session_GetForUpdate ();
   call microflow Storefront.Toast_Show (Ui = $Ui, Kind = Ordering.ToastKind.INFO, Text = 'Coupon ' + $GuestSession/"CouponCode" + ' removed.', Link = empty, LinkText = empty);
-  change $GuestSession ("CouponCode" = empty);
-  commit $GuestSession;
+  change $GuestSession ("CouponCode" = empty) commit;
   change $Ui ("CouponError" = '') refresh;
 end;
 

@@ -108,16 +108,14 @@ begin
   end if;
   @caption 'Same configuration in the cart?'
   if $SameLine != empty then
-    change $SameLine ("Quantity" = $NewQuantity);
-    commit $SameLine;
+    change $SameLine ("Quantity" = $NewQuantity) commit;
     @caption 'Edited line merged?'
     if $EditedLine != empty then
       delete $EditedLine;
     end if;
   elsif $EditedLine != empty then
     call microflow Ordering.SUB_CartLine_Store (CartLine = $EditedLine, Configuration = $Configuration);
-    change $EditedLine ("Quantity" = $NewQuantity);
-    commit $EditedLine;
+    change $EditedLine ("Quantity" = $NewQuantity) commit;
   else
     $LastPosition = maximum $CartLines by "SortOrder";
     retrieve $Product from $Configuration/Catalog.Configuration_Product;
@@ -144,8 +142,7 @@ begin
   if $InCart + $Step > $Store/"MaxItems" then
     return Ordering.CartOutcome.CART_FULL;
   end if;
-  change $CartLine ("Quantity" = max(1, $NewQuantity));
-  commit $CartLine;
+  change $CartLine ("Quantity" = max(1, $NewQuantity)) commit;
   return Ordering.CartOutcome.DONE;
 end;
 
@@ -157,8 +154,7 @@ begin
   $Left = call microflow Ordering.Cart_ItemCount (GuestSession = $GuestSession);
   @caption 'Cart empty now?'
   if $Left = 0 then
-    change $GuestSession ("CouponCode" = empty);
-    commit $GuestSession;
+    change $GuestSession ("CouponCode" = empty) commit;
   end if;
 end;
 
@@ -168,8 +164,7 @@ folder 'Cart'
 begin
   retrieve $CartLines from Ordering.CartLine where [Ordering.CartLine_GuestSession = $GuestSession];
   delete $CartLines;
-  change $GuestSession ("CouponCode" = empty);
-  commit $GuestSession;
+  change $GuestSession ("CouponCode" = empty) commit;
 end;
 
 /** A percentage of an amount in cents, rounded half up. The percentage is given in thousandths: 8.625 % is 8625. */
@@ -253,8 +248,7 @@ begin
   $Totals = call microflow Ordering.Totals_Calculate (Subtotal = round($Subtotal), ItemCount = 1, CouponCode = $CouponCode, OrderType = Ordering.OrderType.DELIVERY, Tip = $GuestSession/"Tip");
   @caption 'Valid coupon?'
   if $Totals/"CouponState" != Ordering.CouponState.INVALID and $Totals/"CouponState" != Ordering.CouponState.NONE then
-    change $GuestSession ("CouponCode" = $Totals/"CouponCode");
-    commit $GuestSession;
+    change $GuestSession ("CouponCode" = $Totals/"CouponCode") commit;
   end if;
   return $Totals;
 end;

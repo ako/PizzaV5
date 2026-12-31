@@ -67,8 +67,7 @@ begin
   $Store = call microflow Ordering.Store_Get ();
   call java action Ordering.LockRow (Target = $Store);
   retrieve $Current from Ordering.Store where [id = $Store] first;
-  change $Current ("LastOrderNumber" = $Current/"LastOrderNumber" + 1);
-  commit $Current;
+  change $Current ("LastOrderNumber" = $Current/"LastOrderNumber" + 1) commit;
   return $Current/"LastOrderNumber";
 end;
 
@@ -131,8 +130,7 @@ begin
     "DeliveryFee" = $Totals/"DeliveryFee", "FeeWaiver" = $Totals/"FeeWaiver", "Tax" = $Totals/"Tax", "TipPercent" = $Totals/"TipPercent", "Tip" = $Totals/"Tip", "Total" = $Totals/"Total", "ItemCount" = $Totals/"ItemCount");
   commit $PizzaOrder;
   $Slices = call microflow Ordering.SUB_Order_AddLines (PizzaOrder = $PizzaOrder, CartLines = $CartLines);
-  change $PizzaOrder ("SliceCount" = $Slices);
-  commit $PizzaOrder;
+  change $PizzaOrder ("SliceCount" = $Slices) commit;
   call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $PlacedAt, Level = Ordering.LogLevel.SUCCESS, Tag = 'INIT', Message = 'Order MX-' + toString($OrderNumber) + ' staged. Commit #' + $Hash + ' signed.', IsCustomerVisible = true);
   call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $PlacedAt, Level = Ordering.LogLevel.INFO, Tag = 'PAYMENT', Message = 'Handshake with payment gateway (simulated)…', IsCustomerVisible = true);
   return $PizzaOrder;
@@ -148,8 +146,7 @@ begin
     $New = create Ordering.OrderAccess ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $HasPlaced, Ordering.OrderAccess_GuestSession = $GuestSession, Ordering.OrderAccess_PizzaOrder = $PizzaOrder);
     commit $New;
   else
-    change $Known ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $Known/"HasPlaced" or $HasPlaced);
-    commit $Known;
+    change $Known ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $Known/"HasPlaced" or $HasPlaced) commit;
   end if;
 end;
 
@@ -204,8 +201,7 @@ begin
   declare $IsNewSeries Boolean = $GuestSession/"FirstFailedLookupAt" = empty or $GuestSession/"FirstFailedLookupAt" < addMinutes([%CurrentDateTime%], -10);
   declare $Failures Integer = if $IsNewSeries then 1 else $GuestSession/"FailedLookups" + 1;
   change $GuestSession ("FailedLookups" = if $Failures >= 5 then 0 else $Failures, "FirstFailedLookupAt" = if $IsNewSeries then [%CurrentDateTime%] else $GuestSession/"FirstFailedLookupAt",
-    "LookupLockedUntil" = if $Failures >= 5 then addMinutes([%CurrentDateTime%], 10) else empty);
-  commit $GuestSession;
+    "LookupLockedUntil" = if $Failures >= 5 then addMinutes([%CurrentDateTime%], 10) else empty) commit;
 end;
 
 /** Finds a guest order by its number and the email used at checkout. Never tells which of the two is wrong. */
@@ -219,8 +215,7 @@ begin
     call microflow Ordering.SUB_Session_CountFailedLookup (GuestSession = $GuestSession);
   else
     call microflow Ordering.Session_GrantAccess (GuestSession = $GuestSession, PizzaOrder = $PizzaOrder, HasPlaced = false);
-    change $GuestSession ("FailedLookups" = 0, "FirstFailedLookupAt" = empty);
-    commit $GuestSession;
+    change $GuestSession ("FailedLookups" = 0, "FirstFailedLookupAt" = empty) commit;
   end if;
   return $PizzaOrder;
 end;

@@ -1,4 +1,4 @@
-<mx-page name="Storefront.Home" title="Git Pizza MxDev — Architect Your Perfect Crust" url="home"><mx-view name="dvUi" data="microflow Storefront.DS_Ui(Screen = 'home')"><div class="screen grid-bg has-bottom-nav scr-01">
+<mx-page doc="Landing page with the featured pizzas and the kitchen figures." name="Storefront.Home" title="Git Pizza MxDev — Architect Your Perfect Crust" url="home"><mx-view name="dvUi" data="microflow Storefront.DS_Ui(Screen = 'home')"><div class="screen grid-bg has-bottom-nav scr-01">
 <mx-call snippet="Storefront.ShellTop" params="Ui = $currentObject"/><div class="layout"><mx-call snippet="Storefront.ShellSidebar" params="Ui = $currentObject"/><main id="main" class="content" tabindex="-1"><div class="page">
 <section class="hero" aria-labelledby="hero-t"><div class="glow1"></div><div class="glow2"></div>
   <div><div class="env-chip"><span class="live-dot" aria-hidden="true"></span><span class="c-green">PIPELINE_OPEN //</span> Kitchen online</div>

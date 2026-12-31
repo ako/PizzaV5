@@ -1,6 +1,6 @@
-<mx-snippet name="Storefront.MenuSkeleton"><div class="boot scr-02" role="status"><div class="boot-bar"></div><div class="cards"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div><span class="sr-only">Loading menu…</span></div></mx-snippet>
+<mx-snippet doc="Placeholder while the menu loads." name="Storefront.MenuSkeleton"><div class="boot scr-02" role="status"><div class="boot-bar"></div><div class="cards"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div><span class="sr-only">Loading menu…</span></div></mx-snippet>
 
-<mx-snippet name="Storefront.InfoPanel" params="$Ui: Storefront.Ui"><div class="scr-04"><div class="scrim" on:click="call nanoflow Storefront.NF_Overlay(Ui = $Ui, Overlay = '')"></div>
+<mx-snippet doc="Details, allergens and nutrition of a product." name="Storefront.InfoPanel" params="$Ui: Storefront.Ui"><div class="scr-04"><div class="scrim" on:click="call nanoflow Storefront.NF_Overlay(Ui = $Ui, Overlay = '')"></div>
 <mx-view data="microflow Storefront.DS_Info(Ui = $Ui)"><div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="mi-t">
 <div class="modal-head"><span class="ms c-primary" aria-hidden="true">info</span><div class="grow"><div class="t-micro c-muted">module.info</div><h2 class="t-h3" id="mi-t">{{FileName}}</h2></div><button type="button" class="icon-btn" data-close="true" aria-label="Close item details" on:click="call nanoflow Storefront.NF_Overlay(Ui = $Ui, Overlay = '')"><span class="ms" aria-hidden="true">close</span></button></div>
 <div class="modal-body"><div class="info-grid"><div><div class="img-frame"><img src="/img/products/{{ImageFile}}" alt="{{ImageAlt}}"/></div></div><div>
@@ -18,7 +18,7 @@
   <button type="button" class="btn btn-primary" aria-label="Add to cart" if="@IsOrderable" on:click="call nanoflow Storefront.NF_Info_Import(Ui = $Ui)"><span class="ms md" aria-hidden="true">add_box</span>+ import</button><button type="button" class="btn btn-primary" disabled="disabled" if="not(@IsOrderable)"><span class="ms md" aria-hidden="true">add_box</span>SOLD_OUT</button></div>
 </div></mx-view></div></mx-snippet>
 
-<mx-snippet name="Storefront.ProductCard" params="$Ui: Storefront.Ui, $Product: Catalog.Product"><mx-view data="$Product">
+<mx-snippet doc="One product on the menu, with the way to order it." name="Storefront.ProductCard" params="$Ui: Storefront.Ui, $Product: Catalog.Product"><mx-view data="$Product">
 <article class="pcard" class:="if @IsOrderable then '' else 'sold-out'" on:click="call nanoflow Storefront.NF_Info_Open(Ui = $Ui, ProductCode = $currentObject/Code)">
 <div class="pcard-head"><span class="ms sm c-orange" aria-hidden="true" if="@Kind = Catalog.ProductKind.PIZZA">data_object</span><span class="ms sm c-orange" aria-hidden="true" if="@Kind != Catalog.ProductKind.PIZZA">description</span><span class="fname" title="{{ModulePath}}">{{FileName}}</span><span class="t-micro c-green" if="@VersionTag != empty">{{VersionTag}}</span></div>
 <div class="pcard-img"><span class="chip tag-sold sold-ribbon" title="Sold out today" if="not(@IsOrderable)">404: OUT_OF_STOCK</span><div class="img-frame"><img src="/img/products/{{ImageFile}}" alt="{{ImageAlt}}" loading="lazy"/></div></div>
@@ -29,7 +29,7 @@
   <button type="button" class="btn btn-ghost" aria-label="Details, allergens and nutrition of {{Name}}" title="module.info" on:click="call nanoflow Storefront.NF_Info_Open(Ui = $Ui, ProductCode = $currentObject/Code)"><span class="ms md" aria-hidden="true">info</span></button></div>
 </article></mx-view></mx-snippet>
 
-<mx-snippet name="Storefront.MenuContent" params="$Ui: Storefront.Ui"><mx-view data="$Ui"><div class="menu-wrap"><div class="menu-main">
+<mx-snippet doc="The menu of a category or a search, with its filters." name="Storefront.MenuContent" params="$Ui: Storefront.Ui"><mx-view data="$Ui"><div class="menu-wrap"><div class="menu-main">
 <div class="file-tabs" role="tablist" aria-label="Menu categories"><button type="button" class="file-tab" role="tab" for="microflow Storefront.DS_MenuTabs(Ui = $Ui)" aria-selected:="if @IsActive then 'true' else 'false'" title="{{Name}}" on:click="call nanoflow Storefront.NF_Go_Menu(Category = $currentObject/Code)"><span class="ms sm" aria-hidden="true">{{Icon}}</span>{{FileName}} <span class="cnt">{{ProductCount}}</span><span class="sr-only"> — {{Name}}</span></button></div>
 <mx-view data="microflow Storefront.DS_Menu(Ui = $Ui)"><div class="inner">
   <h1 class="t-display">Build Your Instance</h1>
@@ -56,10 +56,10 @@
 <mx-view data="microflow Storefront.DS_Cart(Ui = $Ui)"><div class="phone-cartbar"><span class="ms c-primary" aria-hidden="true">inventory_2</span><div class="grow"><div class="t-micro c-secondary">PACKAGE_RESOLVED ({{ItemCount}})</div><div class="price">{{SubtotalText}}</div></div><a class="btn btn-primary" href="/p/cart" aria-label="Open cart" on:click="show page Storefront.Cart">deploy &gt;</a></div></mx-view>
 </mx-view></mx-snippet>
 
-<mx-page name="Storefront.Menu" title="Menu — Git Pizza MxDev" url="menu/{Category}" params="$Category: String"><mx-call snippet="Storefront.MenuSkeleton"/><mx-view data="microflow Storefront.DS_Ui_Menu(Category = $Category, Query = '')"><mx-call snippet="Storefront.NotFoundContent" params="Ui = $currentObject" if="@IsMissing"/><div class="screen has-bottom-nav scr-02" if="not(@IsMissing)">
+<mx-page doc="The menu by category." name="Storefront.Menu" title="Menu — Git Pizza MxDev" url="menu/{Category}" params="$Category: String"><mx-call snippet="Storefront.MenuSkeleton"/><mx-view data="microflow Storefront.DS_Ui_Menu(Category = $Category, Query = '')"><mx-call snippet="Storefront.NotFoundContent" params="Ui = $currentObject" if="@IsMissing"/><div class="screen has-bottom-nav scr-02" if="not(@IsMissing)">
 <mx-call snippet="Storefront.ShellTop" params="Ui = $currentObject"/><div class="layout"><mx-call snippet="Storefront.ShellSidebar" params="Ui = $currentObject"/><main id="main" class="content" tabindex="-1"><mx-call snippet="Storefront.MenuContent" params="Ui = $currentObject"/></main></div><mx-call snippet="Storefront.ShellBottom" params="Ui = $currentObject"/>
 </div></mx-view></mx-page>
 
-<mx-page name="Storefront.Search" title="Menu — Git Pizza MxDev" url="search/{Query}" params="$Query: String"><mx-call snippet="Storefront.MenuSkeleton"/><mx-view data="microflow Storefront.DS_Ui_Menu(Category = '', Query = $Query)"><div class="screen has-bottom-nav scr-02">
+<mx-page doc="The menu, searched." name="Storefront.Search" title="Menu — Git Pizza MxDev" url="search/{Query}" params="$Query: String"><mx-call snippet="Storefront.MenuSkeleton"/><mx-view data="microflow Storefront.DS_Ui_Menu(Category = '', Query = $Query)"><div class="screen has-bottom-nav scr-02">
 <mx-call snippet="Storefront.ShellTop" params="Ui = $currentObject"/><div class="layout"><mx-call snippet="Storefront.ShellSidebar" params="Ui = $currentObject"/><main id="main" class="content" tabindex="-1"><mx-call snippet="Storefront.MenuContent" params="Ui = $currentObject"/></main></div><mx-call snippet="Storefront.ShellBottom" params="Ui = $currentObject"/>
 </div></mx-view></mx-page>

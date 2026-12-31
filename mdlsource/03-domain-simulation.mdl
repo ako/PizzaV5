@@ -3,6 +3,7 @@ mdl 1;
 -- The simulated world behind the shop: ovens, couriers, customers and the clock.
 
 create module Simulation;
+alter module Simulation set documentation 'The simulated world behind the shop: a clock that moves orders, ovens and couriers, the traffic generator and the demo data. Uses Ordering and Catalog.';
 create or modify module role Simulation.Guest description 'Reads the estimates and aggregates of the simulation';
 
 /** Speed of the simulated world: 1, 2, 5 or 10. All durations are divided by it. */
@@ -10,16 +11,20 @@ create or modify constant Simulation.SpeedFactor ( Type: Integer, DefaultValue: 
 /** When true, every start of the app restores the demo data. */
 create or modify constant Simulation.ResetOnStartup ( Type: Boolean, DefaultValue: false );
 
+/** Where a courier is in the round trip. */
 create or modify enumeration Simulation.CourierStatus (
   "AVAILABLE" 'Available', "TO_STORE" 'On the way to the store', "AT_STORE" 'At the store', "DELIVERING" 'Delivering your order', "RETURNING" 'Returning', "OFF_DUTY" 'Off duty'
 );
+/** Things that happen in the simulated world outside an order. */
 create or modify enumeration Simulation.EventType ("RESET" 'Reset', "ORDER_SPAWNED" 'Order spawned', "PICKUP_COMPLETED" 'Pickup completed', "HOUSEKEEPING" 'Housekeeping');
 
+/** An oven with its slots. An oven that is offline takes no orders. */
 create or modify persistent entity Simulation.Oven (
-  "Code": String(10) not null, "DisplayName": String(40), "TargetTemperature": Integer default 850, "IsOnline": Boolean default true, "SlotCount": Integer default 3, "SortOrder": Integer default 0
+  "Code": String(10) not null error message 'Enter a code.' unique error message 'This code is already in use.', "DisplayName": String(40), "TargetTemperature": Integer default 850, "IsOnline": Boolean default true, "SlotCount": Integer default 3, "SortOrder": Integer default 0
 );
+/** A courier and the next moment at which something happens to them. */
 create or modify persistent entity Simulation.Courier (
-  "Code": String(10) not null, "Handle": String(60), "FullName": String(60), "Vehicle": String(40), "Plate": String(20), "Icon": String(40),
+  "Code": String(10) not null error message 'Enter a code.' unique error message 'This code is already in use.', "Handle": String(60), "FullName": String(60), "Vehicle": String(40), "Plate": String(20), "Icon": String(40),
   "Status": Enum Simulation.CourierStatus default 'AVAILABLE', "AvailableSince": DateTime, "NextStepAt": DateTime
 ) index ("Status", "AvailableSince");
 /** A fictional customer the traffic generator orders for. */
@@ -30,7 +35,8 @@ create or modify persistent entity Simulation.SimulatedCustomer (
 create or modify persistent entity Simulation.WorldState (
   "LastResetAt": DateTime, "LastResetBy": String(20), "NextResetAt": DateTime, "NextSpawnAt": DateTime, "NextHousekeepingAt": DateTime
 );
-create or modify persistent entity Simulation.SimulationEvent ("EventType": Enum Simulation.EventType, "Message": String(300), "OccurredAt": DateTime);
+/** What the simulation did, for the operator. */
+create or modify persistent entity Simulation.SimulationEvent ("EventType": Enum Simulation.EventType, "Message": String(300), "OccurredAt": DateTime) index ("OccurredAt");
 
 create or modify association Simulation.Courier_PizzaOrder from Simulation.Courier to Ordering.PizzaOrder;
 
@@ -41,6 +47,7 @@ create or modify non-persistent entity Simulation.SeedOrder (
   "Line1": String(100), "Line2": String(100), "Zip": String(10), "Notes": String(200), "CouponCode": String(30), "Tip": Enum Ordering.TipOption,
   "PaymentMethod": Enum Ordering.PaymentMethod, "TestCard": Enum Ordering.TestCard, "CancelledBy": Enum Ordering.CancelledBy, "CancelReason": String(200), "InternalNote": String(200)
 );
+/** A line of a seed order in resources/seed/orders.json. */
 create or modify non-persistent entity Simulation.SeedLine (
   "OrderNumber": Integer, "ProductCode": String(10), "Size": Enum Catalog.ProductSize, "Quantity": Integer default 1,
   "Crust": String(10), "Sauce": String(10), "Cheese": String(10), "Extras": String(200) default '|', "Removed": String(400) default '|'

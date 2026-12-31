@@ -1,4 +1,4 @@
-<mx-snippet name="Storefront.CartPanel" params="$Ui: Storefront.Ui"><mx-view data="$Ui"><div class="scr-05">
+<mx-snippet doc="The cart: lines, coupon, totals and the way to the checkout. In the drawer and on its own page." name="Storefront.CartPanel" params="$Ui: Storefront.Ui"><mx-view data="$Ui"><div class="scr-05">
 <div class="scrim drawer-scrim" on:click="call microflow Storefront.ACT_Cart_Close(Ui = $currentObject)"></div>
 <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-t">
 <div class="drawer-head"><div class="between nowrap"><div class="row nowrap g10"><span class="ms c-green" aria-hidden="true">inventory_2</span><div><h2 class="t-h2 c-primary" id="cart-t">MANIFEST.LOCK <span class="sr-only">— your cart</span></h2>
@@ -44,7 +44,7 @@
 <div if="@Dialog = 'clear'" class="over-drawer"><div class="scrim" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')"></div><div class="modal dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-clear"><div class="modal-head"><span class="ms c-error" aria-hidden="true">delete_sweep</span><h2 class="t-h3" id="dlg-clear">rm -rf MANIFEST.LOCK?</h2></div><div class="modal-body t-small c-secondary">This removes all {{CartCount}} items and the coupon from your cart.</div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="true" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')">Cancel</button><button type="button" class="btn btn-danger-strong" data-autofocus="true" aria-label="Empty cart" on:click="call microflow Storefront.ACT_Cart_Clear(Ui = $currentObject)">rm -rf</button></div></div></div>
 </div></mx-view></mx-snippet>
 
-<mx-page name="Storefront.Cart" title="Cart — Git Pizza MxDev" url="cart"><mx-view data="microflow Storefront.DS_Ui_Cart()"><div class="screen has-bottom-nav scr-05">
+<mx-page doc="The cart as a page, for phones and direct links." name="Storefront.Cart" title="Cart — Git Pizza MxDev" url="cart"><mx-view data="microflow Storefront.DS_Ui_Cart()"><div class="screen has-bottom-nav scr-05">
 <mx-call snippet="Storefront.ShellTop" params="Ui = $currentObject"/>
 <div class="layout"><mx-call snippet="Storefront.ShellSidebar" params="Ui = $currentObject"/><main id="main" class="content" tabindex="-1"><div class="page backdrop-hint" aria-hidden="true"><h1 class="t-display">Build Your Instance</h1><p class="c-muted">./menu.ts</p></div></main></div>
 <mx-call snippet="Storefront.ShellBottom" params="Ui = $currentObject"/>

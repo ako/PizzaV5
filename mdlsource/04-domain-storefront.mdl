@@ -100,3 +100,5 @@ create or modify non-persistent entity Storefront.LookupForm ("OrderCode": Strin
 create or modify non-persistent entity Storefront.ErrorView ("Path": String(60), "Incident": String(40), "FooterText": String(100));
 /** The details of the store for the footer, the checkout and the allergen notice. */
 create or modify non-persistent entity Storefront.StoreView ("Name": String(100), "Address": String(200), "Phone": String(30), "AllergenNotice": String(1000));
+
+alter module Storefront set documentation 'The shop as guests see it: pages and the view models they show. All rules live in the modules below it.';

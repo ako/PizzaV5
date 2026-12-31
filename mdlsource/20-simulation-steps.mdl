@@ -70,8 +70,7 @@ create or modify microflow Simulation.SUB_Payment_Succeed ($PizzaOrder: Ordering
 folder 'Payments'
 begin
   $Code = call java action Ordering.RandomHex (Length = 12);
-  change $Attempt ("Status" = Ordering.AttemptStatus.SUCCEEDED, "TransactionId" = 'txn_sim_' + $Code, "DecidedAt" = $DecidedAt);
-  commit $Attempt;
+  change $Attempt ("Status" = Ordering.AttemptStatus.SUCCEEDED, "TransactionId" = 'txn_sim_' + $Code, "DecidedAt" = $DecidedAt) commit;
   change $PizzaOrder ("PaymentStatus" = Ordering.PaymentStatus.PAID, "PaidAt" = $DecidedAt, "TransactionId" = 'txn_sim_' + $Code);
   $StartsAt = call microflow Simulation.SUB_After (Start = $DecidedAt, Seconds = 20);
   call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.QUEUED, ChangedAt = $DecidedAt, NextStepAt = $StartsAt, Actor = 'sim/payment-gateway');
@@ -90,8 +89,7 @@ end;
 create or modify microflow Simulation.SUB_Payment_Fail ($PizzaOrder: Ordering.PizzaOrder, $Attempt: Ordering.PaymentAttempt, $FailureCode: Enum Ordering.FailureCode, $DecidedAt: DateTime)
 folder 'Payments'
 begin
-  change $Attempt ("Status" = Ordering.AttemptStatus.FAILED, "FailureCode" = $FailureCode, "DecidedAt" = $DecidedAt);
-  commit $Attempt;
+  change $Attempt ("Status" = Ordering.AttemptStatus.FAILED, "FailureCode" = $FailureCode, "DecidedAt" = $DecidedAt) commit;
   $ExpiresAt = call microflow Simulation.SUB_After (Start = $DecidedAt, Seconds = 600);
   call microflow Ordering.Order_ChangeStatus (PizzaOrder = $PizzaOrder, ToStatus = Ordering.OrderStatus.PAYMENT_FAILED, ChangedAt = $DecidedAt, NextStepAt = $ExpiresAt, Actor = 'sim/payment-gateway');
   call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $DecidedAt, Level = Ordering.LogLevel.ERROR, Tag = 'PAYMENT', Message = 'ERROR 402: ' + getCaption($FailureCode) + '. Attempt ' + toString($Attempt/"AttemptNumber") + ' of 3.', IsCustomerVisible = true);
@@ -243,8 +241,7 @@ folder 'Couriers'
 begin
   declare $FromStatus Enum Simulation.CourierStatus = $Courier/"Status";
   change $Courier ("Status" = $ToStatus, "NextStepAt" = $NextStepAt, "AvailableSince" = if $ToStatus = Simulation.CourierStatus.AVAILABLE then $ChangedAt else $Courier/"AvailableSince",
-    Simulation.Courier_PizzaOrder = if $ToStatus = Simulation.CourierStatus.AVAILABLE or $ToStatus = Simulation.CourierStatus.RETURNING then empty else $PizzaOrder);
-  commit $Courier;
+    Simulation.Courier_PizzaOrder = if $ToStatus = Simulation.CourierStatus.AVAILABLE or $ToStatus = Simulation.CourierStatus.RETURNING then empty else $PizzaOrder) commit;
   @caption 'Live change?'
   if $PizzaOrder = empty or not($PizzaOrder/"IsSeed") then
     log info node 'Simulation' 'COURIER {1} {2} -> {3}{4}' with ({1} = $Courier/"Code", {2} = getKey($FromStatus), {3} = getKey($ToStatus), {4} = if $PizzaOrder = empty then '' else ' order=MX-' + toString($PizzaOrder/"OrderNumber"));
@@ -264,8 +261,7 @@ folder 'Couriers'
 begin
   $ArrivesAt = call microflow Simulation.SUB_After (Start = $AssignedAt, Seconds = 30);
   $Timer = call microflow Simulation.SUB_MinutesSeconds (Seconds = round(millisecondsBetween($AssignedAt, $ArrivesAt) div 1000));
-  change $PizzaOrder ("CourierCode" = $Courier/"Code", "CourierHandle" = $Courier/"Handle", "CourierVehicle" = $Courier/"Vehicle", "CourierName" = $Courier/"FullName", "CourierPlate" = $Courier/"Plate", "CourierIcon" = $Courier/"Icon");
-  commit $PizzaOrder;
+  change $PizzaOrder ("CourierCode" = $Courier/"Code", "CourierHandle" = $Courier/"Handle", "CourierVehicle" = $Courier/"Vehicle", "CourierName" = $Courier/"FullName", "CourierPlate" = $Courier/"Plate", "CourierIcon" = $Courier/"Icon") commit;
   call microflow Simulation.SUB_Courier_ChangeStatus (Courier = $Courier, ToStatus = Simulation.CourierStatus.TO_STORE, NextStepAt = $ArrivesAt, ChangedAt = $AssignedAt, PizzaOrder = $PizzaOrder);
   call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $AssignedAt, Level = Ordering.LogLevel.INFO, Tag = 'ROUTER', Message = 'Courier ' + $Courier/"Handle" + ' assigned, arriving at the kitchen in ' + $Timer + '.', IsCustomerVisible = true);
 end;
