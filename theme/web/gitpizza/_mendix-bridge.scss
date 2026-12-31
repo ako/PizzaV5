@@ -48,9 +48,12 @@ textarea.form-control { @extend .textarea; }
 .mx-placeholder .boot:only-child, .boot:not(:has(~ .mx-dataview .screen)):not(:has(~ .screen)) { display: block; }
 .boot .skeleton, .menu-skeleton .skeleton { height: 420px; }
 // the place of the cards while the products are on their way
-.menu-skeleton { display: none; padding: 16px var(--margin) 0; }
+.menu-skeleton { display: none; padding: 8px var(--margin) 0; }
+.menu-main:not(:has(.pcard)) .menu-group { display: none; }
 .menu-main:not(:has(.pcard, .panel.center)) .menu-skeleton { display: block; }
 .menu-main:not(:has(.pcard, .panel.center)) #allergens { display: none; }
+.menu-main .file-tabs { min-height: 48px; }
+.menu-main .search-row { min-height: 44px; }
 .menu-main:not(:has(.inner)) .menu-skeleton { padding-top: 192px; }
 .coupon-form { display: flex; gap: 8px; align-items: stretch; }
 .coupon-form .mx-textbox { flex: 1; min-width: 0; }
