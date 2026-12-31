@@ -120,19 +120,21 @@
     var m = e.target.closest && e.target.closest('[data-more]');
     if (m) { m.closest('[data-trace]').classList.remove('collapsed'); m.hidden = true; }
     var r = e.target.closest && e.target.closest('[data-retry]');
-    if (r) { r.disabled = true; try { sessionStorage.removeItem('gp-failed-at'); } catch (x) { /* storage is off */ } var to = '/p/home'; try { to = sessionStorage.getItem('gp-failed') || to; } catch (x) { /* storage is off */ } location.assign(to); }
+    if (r) { r.disabled = true; var to = '/p/home'; try { to = sessionStorage.getItem('gp-failed') || to; } catch (x) { /* storage is off */ } location.assign(to); }
   });
 
   // ---- the client's own error dialogs never reach the guest: a lost connection becomes a toast, anything else the error screen
   var lostConnection = 0;
-  function offlineToast() {
-    if (document.querySelector('.toast.offline')) return;
+  function notice(kind, role, icon, text) {
+    if (document.querySelector('.toast.' + kind.split(' ').pop())) return;
     var box = document.querySelector('.toasts') || document.body, t = document.createElement('div');
-    t.className = 'toast error offline'; t.setAttribute('role', 'alert');
-    t.innerHTML = '<span class="ms md" aria-hidden="true">error</span><span>CONNECTION_LOST // The action could not be sent. Nothing was changed. Try again when the connection is back.</span><button type="button" class="toast-x" aria-label="Close notification"><span class="ms sm" aria-hidden="true">close</span></button>';
+    t.className = 'toast ' + kind; t.setAttribute('role', role);
+    t.innerHTML = '<span class="ms md" aria-hidden="true">' + icon + '</span><span></span><button type="button" class="toast-x" aria-label="Close notification"><span class="ms sm" aria-hidden="true">close</span></button>';
+    t.children[1].textContent = text;
     t.querySelector('button').onclick = function () { t.remove(); };
     box.appendChild(t);
   }
+  function offlineToast() { notice('error offline', 'alert', 'error', 'CONNECTION_LOST // The action could not be sent. Nothing was changed. Try again when the connection is back.'); }
   function staticError() {
     if (document.querySelector('.scr-static')) return;
     var e = document.createElement('div'); e.className = 'screen grid-bg scr-static'; e.setAttribute('role', 'alert');
@@ -143,9 +145,8 @@
     var d = document.querySelector('.mx-dialog, .modal-dialog.mx-dialog-error'); if (!d || d._seen) return;
     d._seen = true;
     if (Date.now() - lostConnection < 15000 || !navigator.onLine) { var b = d.querySelector('button'); if (b) b.click(); offlineToast(); return; }
-    var before = 0; try { before = +sessionStorage.getItem('gp-failed-at') || 0; sessionStorage.setItem('gp-failed-at', Date.now()); } catch (x) { /* storage is off */ }
     // the error page itself does not open (no session, server gone): a fixed screen, and no further attempts until the guest asks
-    if (/\/error/.test(location.pathname + location.hash) || Date.now() - before < 10000) { staticError(); return; }
+    if (/\/error/.test(location.pathname + location.hash)) { staticError(); return; }
     try { sessionStorage.setItem('gp-failed', location.pathname + location.search); } catch (x) { /* storage is off */ }
     location.assign('/p/error');
   }
@@ -204,8 +205,12 @@
   var realSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function () { began(); this.addEventListener('loadend', ended, { once: true }); return realSend.apply(this, arguments); };
   var lastClick = 0, passing = false;
+  // a click on a button ends the typing in a text box; the client sends that text a moment after the click
+  var typed = false, lastEdit = 0;
+  document.addEventListener('input', function () { typed = true; }, true);
+  document.addEventListener('focusout', function () { if (typed) { typed = false; lastEdit = Date.now(); } }, true);
   // an answer still has to be handled when it has just arrived
-  function busy() { return pending || Date.now() - lastEnded < 100 || Date.now() - lastClick < 200; }
+  function busy() { return pending || Date.now() - lastEnded < 100 || Date.now() - lastClick < 200 || Date.now() - lastEdit < 150; }
   function whenIdle(target, since) {
     if (busy() && Date.now() - since < 5000) { setTimeout(function () { whenIdle(target, since); }, 50); return; }
     var b = find(target); if (!b) return;
@@ -216,7 +221,7 @@
   // a click has had its turn once its requests are answered and handled, or when it made none
   function turnOver() {
     var now = Date.now(); if (now - turnStarted > 5000) return true;
-    return !pending && (lastBegan >= turnStarted ? now - lastEnded > 60 : now - turnStarted > 300);
+    return !pending && now - lastEdit > 150 && (lastBegan >= turnStarted ? now - lastEnded > 60 : now - turnStarted > 300);
   }
   function nextTurn() {
     if (!turns.length) return;
@@ -244,9 +249,19 @@
     setTimeout(function () { if (!pending) b.removeAttribute('aria-busy'); }, 400);
   }, true);
 
+  // ---- a cart ends with its session: the browser remembers that there was one, and says so when the guest comes back to an empty cart
+  var known = null;
+  function syncSession() {
+    var b = document.querySelector('[data-session]'), code = b && b.getAttribute('data-session'), count = b ? +b.getAttribute('data-cart') || 0 : 0;
+    if (!code || known === code + '/' + count) return;
+    var first = known === null, old = null; known = code + '/' + count;
+    try { old = JSON.parse(localStorage.getItem('gp-cart')); localStorage.setItem('gp-cart', JSON.stringify({ code: code, count: count })); } catch (e) { return; /* storage is off */ }
+    if (first && old && old.code !== code && old.count > 0 && !count) notice('info lost-cart', 'status', 'info', 'Your session expired, so your manifest is empty again. Orders you placed are still there: use your tracking link, or git log --grep.');
+  }
+
   var due = false;
   // the client puts the application title before a page title, also when there is none
   function syncTitle() { if (document.title.indexOf('- ') === 0) document.title = document.title.slice(2); }
-  function sync() { due = false; syncTitle(); syncDialog(); syncCarousel(); syncLogs(); markTyped(); syncFields(); syncClientDialogs(); syncErrors(); tick(); }
-  new MutationObserver(function () { if (!due) { due = true; requestAnimationFrame(sync); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-error-summary', 'class', 'data-countdown', 'data-origin'] });
+  function sync() { due = false; syncTitle(); syncSession(); syncDialog(); syncCarousel(); syncLogs(); markTyped(); syncFields(); syncClientDialogs(); syncErrors(); tick(); }
+  new MutationObserver(function () { if (!due) { due = true; requestAnimationFrame(sync); } }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-error-summary', 'class', 'data-countdown', 'data-origin', 'data-session', 'data-cart'] });
 })();
