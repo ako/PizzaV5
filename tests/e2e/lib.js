@@ -104,5 +104,40 @@ async function configure(page, key) {
   };
   return c;
 }
+/** Adds a pizza with these choices through the configurator. */
+async function addPizza(page, key, { size, options = [], extras = [], remove = [], quantity = 1 } = {}) {
+  const c = await configure(page, key);
+  if (size) await c.size(size).click();
+  for (const name of options) await c.option(name).click();
+  for (const name of extras) await c.extra(name).click();
+  for (const name of remove) await c.recipe(name).getByRole('button').click();
+  for (let i = 1; i < quantity; i++) await page.locator('.ctabar').getByRole('button', { name: 'Increase quantity' }).click();
+  if (quantity > 1) await expect(page.locator('.ctabar .val')).toHaveText(String(quantity));
+  await c.commit.click();
+  await expect(page).not.toHaveURL(/configure/);
+  await settled(page);
+}
+/** The cart of example A of the specification: $55.50. */
+async function exampleA(page) {
+  await addPizza(page, 'inferno-payload', { size: 'Large' });
+  await addPizza(page, 'binary-bbq', { size: 'Large' });
+  await add(page, 'drinks', 'Mate Compiler Tonic', 'Mate Compiler Tonic');
+}
+/** The cart of example B: $21.49, with GITHUB_STUDENT $18.27. */
+async function exampleB(page, code) {
+  await add(page, 'pizzas', 'The Root Pizza');
+  await add(page, 'sides', 'Garlic Knot Loop');
+  if (code) { await openCart(page); await coupon(page, code); }
+}
+/** Enters a coupon code in the open cart, replacing one that is there. */
+async function coupon(page, code) {
+  const replace = page.getByRole('button', { name: /^Replace coupon/ });
+  if (await replace.count()) await replace.click();
+  await page.locator('.coupon input').fill(code);
+  await page.getByRole('button', { name: 'Apply coupon' }).click();
+  await settled(page);
+}
+/** The rows of a list of amounts, by their label. */
+const amount = (page, label) => page.locator('.sum-row, .sum-total').filter({ hasText: label });
 const PHONE = { width: 390, height: 844 }, TABLET = { width: 820, height: 1180 }, DESKTOP = { width: 1440, height: 900 };
-module.exports = { configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
+module.exports = { amount, addPizza, exampleA, exampleB, coupon, configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
