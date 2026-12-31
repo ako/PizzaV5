@@ -29,7 +29,7 @@ test('the panel follows the open order of this session to the end', async ({ pag
 
 test('a failed payment is shown with a way to retry', async ({ page }) => {
   await add(page, 'pizzas', 'Inferno Payload');
-  await order(page, { card: /0002/ });
+  await order(page, { card: /0002/, stay: true });
   await page.getByRole('button', { name: /^Retry payment/ }).waitFor({ timeout: 20_000 });
   await open(page, 'home');
   const panel = page.locator('.home-order');

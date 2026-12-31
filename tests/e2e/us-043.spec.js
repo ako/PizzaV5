@@ -1,5 +1,5 @@
 // US-043 Choose the crust (core_kernel)
-const { test, expect, configure } = require('./lib');
+const { test, expect, configure, settled } = require('./lib');
 
 test('five crusts, those that do not fit the size are disabled', async ({ page }) => {
   const c = await configure(page, 'root-pizza');
@@ -11,6 +11,7 @@ test('five crusts, those that do not fit the size are disabled', async ({ page }
   await crusts.nth(2).click();
   await expect(c.price).toHaveText('$16.49');
   await expect(page.getByRole('radiogroup', { name: 'crust' }).locator('[aria-checked="true"]')).toHaveCount(1);
+  await settled(page); // the list is drawn again with the new price
   const [on, off] = await Promise.all([crusts.nth(2), crusts.nth(0)].map(e => e.evaluate(x => { const s = getComputedStyle(x); return [s.backgroundColor, s.borderTopColor, parseFloat(s.borderTopWidth) + (/inset|0px 0px 0px 1px/.test(s.boxShadow) ? 1 : 0)]; })));
   expect(on[0]).not.toBe(off[0]); expect(on[1]).not.toBe(off[1]); expect(on[2]).toBe(2);
   await c.size('Small').click();

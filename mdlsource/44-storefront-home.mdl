@@ -30,25 +30,33 @@ begin
   return $Result;
 end;
 
-/** Everything on the home page that is a figure. Computed on the server: the browser gets the totals, never the orders behind them. */
-create or modify microflow Storefront.DS_Home ($Ui: Storefront.Ui) returns Storefront.HomeView as $HomeView
+/** The terminal at the top of the home page: how much is on the menu and what is sold out. Ui is there so that a refresh reads it again. */
+create or modify microflow Storefront.DS_HomeMenu ($Ui: Storefront.Ui) returns Storefront.HomeView as $HomeView
 folder 'Home'
 begin
-  $Kpis = call microflow Simulation.Kpis_Calculate ();
   $Store = call microflow Ordering.Store_Get ();
   retrieve $Products from Catalog.Product where [Status = 'PUBLISHED'];
   $ProductCount = count $Products;
   $SoldOut = filter $Products where not($currentObject/"IsOrderable");
   $SoldOutCount = count $SoldOut;
+  $HomeView = create Storefront.HomeView (
+    "ModulesLine" = 'added ' + toString($ProductCount) + ' modules from 4 registries in 2s',
+    "SoldOutLine" = if $SoldOutCount = 0 then 'found 0 vulnerabilities' else 'found ' + toString($SoldOutCount) + ' sold-out module' + (if $SoldOutCount = 1 then '' else 's'),
+    "ReadyLine" = $Store/"Name" + ' is online. Ready for deployment.');
+  return $HomeView;
+end;
+
+/** The four figures of the kitchen on the home page. */
+create or modify microflow Storefront.DS_Home ($Ui: Storefront.Ui) returns Storefront.HomeView as $HomeView
+folder 'Home'
+begin
+  $Kpis = call microflow Simulation.Kpis_Calculate ();
   declare $PerPixel Integer = max(1, ceil($Kpis/"DeployedToday" div 40));
   $Pixels = call microflow Storefront.SUB_Pixels_Html (Lit = ceil($Kpis/"DeployedToday" div $PerPixel));
   $Ovens = call microflow Storefront.SUB_Units_Html (Lit = $Kpis/"SlotsBusy", Total = $Kpis/"SlotCount", Icon = 'local_fire_department');
   $Couriers = call microflow Storefront.SUB_Units_Html (Lit = $Kpis/"CouriersOnDuty", Total = $Kpis/"CourierCount", Icon = 'electric_moped');
   declare $HasAverage Boolean = $Kpis/"DeployedToday" > 0;
   $HomeView = create Storefront.HomeView (
-    "ModulesLine" = 'added ' + toString($ProductCount) + ' modules from 4 registries in 2s',
-    "SoldOutLine" = if $SoldOutCount = 0 then 'found 0 vulnerabilities' else 'found ' + toString($SoldOutCount) + ' sold-out module' + (if $SoldOutCount = 1 then '' else 's'),
-    "ReadyLine" = $Store/"Name" + ' is online. Ready for deployment.',
     "OrdersText" = if $HasAverage then toString($Kpis/"DeployedToday") else '—', "OrdersHtml" = $Pixels, "PixelNote" = if $PerPixel = 1 then '1 px = 1 order' else '1 px = ' + toString($PerPixel) + ' orders',
     "OrdersLabel" = 'Orders completed today: ' + toString($Kpis/"DeployedToday"), "AverageText" = $Kpis/"AveragePipeline", "HasAverage" = $HasAverage,
     "AverageLabel" = 'Average time from payment to delivery or pickup today: ' + (if $HasAverage then $Kpis/"AveragePipeline" else 'no data yet'),

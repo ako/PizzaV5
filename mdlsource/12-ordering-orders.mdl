@@ -17,8 +17,7 @@ folder 'Lifecycle'
 begin
   retrieve $Earlier from Ordering.LogLine where [Ordering.LogLine_PizzaOrder = $PizzaOrder];
   $Count = count $Earlier;
-  $LogLine = create Ordering.LogLine ("Sequence" = $Count + 1, "LoggedAt" = $LoggedAt, "Level" = $Level, "Tag" = $Tag, "Message" = $Message, "IsCustomerVisible" = $IsCustomerVisible, Ordering.LogLine_PizzaOrder = $PizzaOrder);
-  commit $LogLine;
+  $LogLine = create Ordering.LogLine ("Sequence" = $Count + 1, "LoggedAt" = $LoggedAt, "Level" = $Level, "Tag" = $Tag, "Message" = $Message, "IsCustomerVisible" = $IsCustomerVisible, Ordering.LogLine_PizzaOrder = $PizzaOrder) commit;
 end;
 
 /** The pipeline stage of a status: 1 - 5, or 0 when the kitchen has not received the order. */
@@ -100,8 +99,7 @@ begin
     declare $IsPizza Boolean = $Product/"Kind" = Catalog.ProductKind.PIZZA;
     $OrderLine = create Ordering.OrderLine ("SortOrder" = $CartLine/"SortOrder", "ProductCode" = $Product/"Code", "ProductName" = $Product/"Name", "RealName" = $Product/"RealName", "IsPizza" = $IsPizza,
       "SizeLabel" = $Configuration/"SizeLabel", "Summary" = $Configuration/"Summary", "Allergens" = $Configuration/"AllergenText", "Quantity" = $CartLine/"Quantity",
-      "UnitPrice" = $Configuration/"UnitPrice", "LineTotal" = $Configuration/"UnitPrice" * $CartLine/"Quantity", Ordering.OrderLine_PizzaOrder = $PizzaOrder);
-    commit $OrderLine;
+      "UnitPrice" = $Configuration/"UnitPrice", "LineTotal" = $Configuration/"UnitPrice" * $CartLine/"Quantity", Ordering.OrderLine_PizzaOrder = $PizzaOrder) commit;
     call microflow Ordering.SUB_OrderLine_AddParts (OrderLine = $OrderLine, Parts = $Parts);
     set $Slices = $Slices + (if not($IsPizza) then 0 else $CartLine/"Quantity" * (if $Product/"SlicesOverride" > 0 then $Product/"SlicesOverride" else if $CartLine/"Size" = Catalog.ProductSize.SMALL then 6 else 8));
   end loop;
@@ -127,8 +125,7 @@ begin
     "State" = if $IsDelivery then $GuestSession/"State" else empty, "Zip" = if $IsDelivery then $GuestSession/"Zip" else empty, "Notes" = if $IsDelivery then $GuestSession/"Notes" else empty,
     "DistanceMiles" = if $IsDelivery and $Zone != empty then $Zone/"DistanceMiles" else 0,
     "Subtotal" = $Totals/"Subtotal", "Discount" = $Totals/"Discount", "CouponCode" = if $Totals/"CouponState" = Ordering.CouponState.APPLIED then $Totals/"CouponCode" else empty,
-    "DeliveryFee" = $Totals/"DeliveryFee", "FeeWaiver" = $Totals/"FeeWaiver", "Tax" = $Totals/"Tax", "TipPercent" = $Totals/"TipPercent", "Tip" = $Totals/"Tip", "Total" = $Totals/"Total", "ItemCount" = $Totals/"ItemCount");
-  commit $PizzaOrder;
+    "DeliveryFee" = $Totals/"DeliveryFee", "FeeWaiver" = $Totals/"FeeWaiver", "Tax" = $Totals/"Tax", "TipPercent" = $Totals/"TipPercent", "Tip" = $Totals/"Tip", "Total" = $Totals/"Total", "ItemCount" = $Totals/"ItemCount") commit;
   $Slices = call microflow Ordering.SUB_Order_AddLines (PizzaOrder = $PizzaOrder, CartLines = $CartLines);
   change $PizzaOrder ("SliceCount" = $Slices) commit;
   call microflow Ordering.Order_Log (PizzaOrder = $PizzaOrder, LoggedAt = $PlacedAt, Level = Ordering.LogLevel.SUCCESS, Tag = 'INIT', Message = 'Order MX-' + toString($OrderNumber) + ' staged. Commit #' + $Hash + ' signed.', IsCustomerVisible = true);
@@ -143,8 +140,7 @@ begin
   retrieve $Known from Ordering.OrderAccess where [Ordering.OrderAccess_GuestSession = $GuestSession and Ordering.OrderAccess_PizzaOrder = $PizzaOrder] first;
   @caption 'Access already given?'
   if $Known = empty then
-    $New = create Ordering.OrderAccess ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $HasPlaced, Ordering.OrderAccess_GuestSession = $GuestSession, Ordering.OrderAccess_PizzaOrder = $PizzaOrder);
-    commit $New;
+    $New = create Ordering.OrderAccess ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $HasPlaced, Ordering.OrderAccess_GuestSession = $GuestSession, Ordering.OrderAccess_PizzaOrder = $PizzaOrder) commit;
   else
     change $Known ("OpenedAt" = [%CurrentDateTime%], "HasPlaced" = $Known/"HasPlaced" or $HasPlaced) commit;
   end if;

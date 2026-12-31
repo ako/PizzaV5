@@ -1,5 +1,5 @@
 // US-025 Category tabs and product cards
-const { test, expect, open, PHONE, TABLET } = require('./lib');
+const { test, expect, open, settled, PHONE, TABLET } = require('./lib');
 const columns = page => page.locator('.menu-group .cards').first().evaluate(e => getComputedStyle(e).gridTemplateColumns.split(' ').length);
 
 test('four tabs hold 12, 5, 5 and 3 products', async ({ page }) => {
@@ -13,6 +13,7 @@ test('four tabs hold 12, 5, 5 and 3 products', async ({ page }) => {
     await tabs.nth(i).click();
     await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(new RegExp('menu/' + ['pizzas', 'sides', 'drinks', 'desserts'][i]));
+    await settled(page); // sides and drinks both have five cards
     await expect(page.locator('.pcard .fname').first()).toHaveText([/root-pizza/, /garlic-knot/, /./, /tiramisu/][i]);
     await expect(page.locator('.pcard')).toHaveCount(count);
     if (i === 2) await expect(page.locator('.pcard', { hasText: 'Mate Compiler Tonic' })).toHaveCount(1);

@@ -18,8 +18,7 @@ begin
   if $JustMade != empty then
     return $JustMade;
   end if;
-  $GuestSession = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], Ordering.GuestSession_User = $User);
-  commit $GuestSession;
+  $GuestSession = create Ordering.GuestSession ("StartedAt" = [%CurrentDateTime%], "LastSeenAt" = [%CurrentDateTime%], Ordering.GuestSession_User = $User) commit;
   return $GuestSession;
 end;
 

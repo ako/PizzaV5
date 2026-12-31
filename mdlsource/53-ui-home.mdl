@@ -31,7 +31,7 @@ create or modify page Storefront.Home (Title: 'Git Pizza MxDev — Architect You
                     container ctn20 (Class: 'term mt-24 hero-term') {
                       htmlelement html21 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>zsh — 80x24</span>', Class: 'term-bar') {
                       }
-                      dataview dv22 (DataSource: microflow Storefront.DS_Home(Ui = $currentObject)) {
+                      dataview dv22 (DataSource: microflow Storefront.DS_HomeMenu(Ui = $currentObject)) {
                         container ctn23 (Class: 'term-body') {
                           htmlelement html24 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span class="c-green">➜</span> <span class="c-primary">~</span> <span class="typing">npm install @git-pizza/menu</span><span class="cursor" aria-hidden="true"></span>') {
                           }

@@ -80,6 +80,7 @@ grant execute on microflow Storefront.DS_Error to Storefront.Guest;
 grant execute on microflow Storefront.DS_Fault to Storefront.Guest;
 grant execute on microflow Storefront.DS_Featured to Storefront.Guest;
 grant execute on microflow Storefront.DS_Home to Storefront.Guest;
+grant execute on microflow Storefront.DS_HomeMenu to Storefront.Guest;
 grant execute on microflow Storefront.DS_HomeOrder to Storefront.Guest;
 grant execute on microflow Storefront.DS_Info to Storefront.Guest;
 grant execute on microflow Storefront.DS_LineParts to Storefront.Guest;

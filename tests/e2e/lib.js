@@ -6,6 +6,8 @@ async function signOut(page) {
   if (process.env.TARGET === 'prototype') return;
   const { token, tokens } = watch(page);
   if (!page.isClosed()) await page.goto('about:blank').catch(() => {});
+  // its orders count as left behind from now on, so that they make room for those of the next test (see forward)
+  if (!process.env.NO_DB && page.orders) db(`update "ordering$pizzaorder" set placedat = placedat - interval '100 seconds' where ordernumber in (${page.orders.map(number)})`);
   if (token) await page.context().request.post('/xas/', { headers: { 'x-csrf-token': token }, data: { action: 'logout', params: {} } }).catch(() => {}); // a request that was still under way can keep a session alive
   if (!process.env.NO_DB && tokens.size) db(`delete from "system$session" where csrftoken in (${[...tokens].map(t => `'${t.replace(/[^\w-]/g, '')}'`)})`);
 }
@@ -14,9 +16,11 @@ function watch(page) {
   if (page.traffic) return page.traffic;
   const t = page.traffic = { open: new Set(), last: 0, token: '', tokens: new Set() };
   page.on('request', r => {
-    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) t.open.clear(); // the old document is gone, and its requests with it
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) t.leaving = true;
     if (r.url().includes('/xas/')) { t.open.add(r); t.last = Date.now(); t.token = r.headers()['x-csrf-token'] || t.token; if (t.token) t.tokens.add(t.token); }
   });
+  // the old document may send requests until the new one takes over; they are gone with it, and nothing reports their end
+  page.on('framenavigated', f => { if (t.leaving && f === page.mainFrame()) { t.leaving = false; t.open.clear(); } });
   for (const end of ['requestfinished', 'requestfailed']) page.on(end, r => { if (t.open.delete(r)) t.last = Date.now(); });
   // the client does not read the body of every answer, and then the browser never calls the request finished
   page.on('response', r => setTimeout(() => { if (t.open.delete(r.request())) t.last = Date.now(); }, 400));
@@ -38,8 +42,8 @@ async function open(page, path) {
 /** Waits until the client has no request under way for a moment. */
 async function settled(page) {
   const t = watch(page), start = Date.now();
-  await page.waitForTimeout(80);
-  while ((t.open.size || Date.now() - t.last < 200) && Date.now() - start < 10_000) await page.waitForTimeout(40);
+  // a click sends its request after up to 150 ms, so the silence is measured from now
+  while ((t.open.size || Date.now() - Math.max(t.last, start) < 250) && Date.now() - start < 10_000) await page.waitForTimeout(40);
   await page.evaluate(() => document.fonts.ready.then(() => true));
 }
 const quickAdd = (page, name) => page.getByRole('button', { name: new RegExp('^Add ' + name) }).first();
@@ -59,6 +63,7 @@ async function fill(page, values) {
   await settled(page);
 }
 const execute = page => page.getByRole('button', { name: /^Place order and pay/ }).filter({ visible: true });
+const mine = (page, number) => { (page.orders = page.orders || []).push(number); return number; };
 /** Checks out the cart that is there and waits for the confirmation. Returns the order number, such as MX-1050. */
 async function order(page, { pickup = false, address = ADDRESS, contact = CONTACT, card, stay = false } = {}) {
   await open(page, 'checkout');
@@ -66,9 +71,9 @@ async function order(page, { pickup = false, address = ADDRESS, contact = CONTAC
   await fill(page, pickup ? contact : { ...address, ...contact });
   if (card) await page.getByRole('radio', { name: card }).click();
   await execute(page).click();
-  if (stay) { await page.locator('.scr-07 .modal').waitFor(); return 'MX-' + db(`select ordernumber from "ordering$pizzaorder" where contactemail = '${contact.email}' order by 1 desc limit 1`); }
+  if (stay) { await page.locator('.scr-07 .modal').waitFor(); return mine(page, 'MX-' + db(`select ordernumber from "ordering$pizzaorder" where contactemail = '${contact.email}' order by 1 desc limit 1`)); }
   await page.waitForURL(/confirmation/, { timeout: 20_000 });
-  return page.url().match(/(\d+)$/)[1].replace(/^/, 'MX-');
+  return mine(page, 'MX-' + page.url().match(/(\d+)$/)[1]);
 }
 /** An email address that no other order has. */
 const someone = () => ({ ...CONTACT, email: `guest-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com` });
@@ -84,8 +89,8 @@ const orderLog = order => db(`select '[' || l.tag || '] ' || l.message from "ord
 const history = order => db(`select coalesce(h.fromstatus, '') || ' -> ' || h.tostatus from "ordering$statuschange" h join "ordering$pizzaorder" o on o.id = h."ordering$statuschange_pizzaorder" where o.ordernumber = ${number(order)} order by h.sequence`).split('\n');
 /** Fields of an order. */
 const orderRow = (order, fields) => db(`select ${fields} from "ordering$pizzaorder" where ordernumber = ${number(order)}`);
-/** Lines of the log of the server that contain a text. After a reset of the demo data the order numbers start again, so older lines do not count. */
-const serverLog = text => require('fs').readFileSync(process.env.RUNTIME_LOG || require('path').join(__dirname, '../../.mxcli/runtime.log'), 'utf8').split(/(?=.*RESET start)/).pop().split('\n').filter(l => l.includes(text));
+/** Lines of the log of the server that contain a text. After a reset the order numbers start again, and after a restart the app may run on another database, so older lines do not count. */
+const serverLog = text => require('fs').readFileSync(process.env.RUNTIME_LOG || require('path').join(__dirname, '../../.mxcli/runtime.log'), 'utf8').split(/(?=^.*(?:RESET start|Core: Mendix Runtime [\d.]+ \())/m).pop().split('\n').filter(l => l.includes(text));
 /** Runs a statement on the database of the local app. Tests use it only to skip waiting time and to prepare a situation. */
 function db(sql) {
   const { execFileSync } = require('child_process');
@@ -185,4 +190,4 @@ async function track(page, options = {}) {
   await open(page, 'order/' + number);
   return number;
 }
-module.exports = { atShare, lookup, track, someone, failPayment, orderLog, history, orderRow, serverLog, amount, addPizza, exampleA, exampleB, coupon, configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
+module.exports = { watch, atShare, lookup, track, someone, failPayment, orderLog, history, orderRow, serverLog, amount, addPizza, exampleA, exampleB, coupon, configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };

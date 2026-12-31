@@ -1,6 +1,6 @@
 // Pixel comparison with the clickable prototype.
 //
-// Every scene brings the prototype and the app into the same state. `npm run reference` (TARGET=prototype) photographs
+// Every scene brings the prototype and the app into the same state. `TARGET=prototype ... --update-snapshots=all` photographs
 // the prototype into reference/; a normal run compares the app with those pictures. Only values that differ by nature
 // (order numbers, hashes, clock times, live kitchen figures) are masked; a mask still shows the size of what it covers.
 const { test, expect, open, settled, add, fill, execute, order, ADDRESS, CONTACT } = require('./lib');

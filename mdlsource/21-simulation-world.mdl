@@ -29,9 +29,11 @@ create or modify microflow Simulation.Kpis_Calculate () returns Simulation.Kpis 
 folder 'Estimates'
 begin
   $DayStart = call java action Simulation.StoreHour (Hour = 0, IsNext = false);
+  -- a list that is used for one figure only is counted or added up by the database, so each figure has its own
   retrieve $Completed from Simulation.PipelineTime where [CompletedAt >= $DayStart];
   $Count = count $Completed;
-  $TotalSeconds = sum $Completed by "Seconds";
+  retrieve $Timed from Simulation.PipelineTime where [CompletedAt >= $DayStart];
+  $TotalSeconds = sum $Timed by "Seconds";
   retrieve $OnDuty from Simulation.Courier where [Status != 'OFF_DUTY'];
   $CourierCount = count $OnDuty;
   retrieve $Couriers from Simulation.Courier;
@@ -466,8 +468,7 @@ begin
   retrieve $Existing from Simulation.WorldState first;
   declare $IsNew Boolean = $Existing = empty;
   if $IsNew then
-    $New = create Simulation.WorldState ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10));
-    commit $New;
+    $New = create Simulation.WorldState ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10)) commit;
   else
     change $Existing ("LastResetAt" = [%CurrentDateTime%], "LastResetBy" = $ResetBy, "NextResetAt" = $NextResetAt, "NextSpawnAt" = $FirstSpawnAt, "NextHousekeepingAt" = addMinutes([%CurrentDateTime%], 10)) commit;
   end if;

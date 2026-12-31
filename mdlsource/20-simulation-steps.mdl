@@ -347,8 +347,7 @@ end;
 create or modify microflow Simulation.SUB_Event_Record ($EventType: Enum Simulation.EventType, $Message: String)
 folder 'World'
 begin
-  $SimulationEvent = create Simulation.SimulationEvent ("EventType" = $EventType, "Message" = $Message, "OccurredAt" = [%CurrentDateTime%]);
-  commit $SimulationEvent;
+  $SimulationEvent = create Simulation.SimulationEvent ("EventType" = $EventType, "Message" = $Message, "OccurredAt" = [%CurrentDateTime%]) commit;
 end;
 
 /** Clock step: customers collect the pickup orders that have been ready for a while. */
