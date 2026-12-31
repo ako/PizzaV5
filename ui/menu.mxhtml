@@ -56,7 +56,7 @@
 <mx-view data="microflow Storefront.DS_Cart(Ui = $Ui)"><div class="phone-cartbar"><span class="ms c-primary" aria-hidden="true">inventory_2</span><div class="grow"><div class="t-micro c-secondary">PACKAGE_RESOLVED ({{ItemCount}})</div><div class="price">{{SubtotalText}}</div></div><a class="btn btn-primary" href="/p/cart" aria-label="Open cart" on:click="show page Storefront.Cart">deploy &gt;</a></div></mx-view>
 </mx-view></mx-snippet>
 
-<mx-page name="Storefront.Menu" title="Menu — Git Pizza MxDev" url="menu/{Category}" params="$Category: String"><mx-call snippet="Storefront.MenuSkeleton"/><mx-view data="microflow Storefront.DS_Ui_Menu(Category = $Category, Query = '')"><div class="screen has-bottom-nav scr-02">
+<mx-page name="Storefront.Menu" title="Menu — Git Pizza MxDev" url="menu/{Category}" params="$Category: String"><mx-call snippet="Storefront.MenuSkeleton"/><mx-view data="microflow Storefront.DS_Ui_Menu(Category = $Category, Query = '')"><mx-call snippet="Storefront.NotFoundContent" params="Ui = $currentObject" if="@IsMissing"/><div class="screen has-bottom-nav scr-02" if="not(@IsMissing)">
 <mx-call snippet="Storefront.ShellTop" params="Ui = $currentObject"/><div class="layout"><mx-call snippet="Storefront.ShellSidebar" params="Ui = $currentObject"/><main id="main" class="content" tabindex="-1"><mx-call snippet="Storefront.MenuContent" params="Ui = $currentObject"/></main></div><mx-call snippet="Storefront.ShellBottom" params="Ui = $currentObject"/>
 </div></mx-view></mx-page>
 

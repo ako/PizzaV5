@@ -16,7 +16,7 @@ create or modify microflow Storefront.DS_Ui_Menu ($Category: String, $Query: Str
 folder 'Menu'
 begin
   $Ui = call microflow Storefront.DS_Ui (Screen = 'menu');
-  change $Ui ("MenuCategory" = if $Category = 'sides' or $Category = 'drinks' or $Category = 'desserts' then $Category else 'pizzas', "Query" = $Query, "SearchText" = $Query);
+  change $Ui ("IsMissing" = $Category != '' and $Category != 'pizzas' and $Category != 'sides' and $Category != 'drinks' and $Category != 'desserts', "MenuCategory" = if $Category = 'sides' or $Category = 'drinks' or $Category = 'desserts' then $Category else 'pizzas', "Query" = $Query, "SearchText" = $Query);
   return $Ui;
 end;
 

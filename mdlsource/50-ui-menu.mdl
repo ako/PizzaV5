@@ -486,19 +486,22 @@ create or modify snippet Storefront.MenuContent (Params: ($Ui: Storefront.Ui)) {
 create or modify page Storefront.Menu (Title: 'Menu — Git Pizza MxDev', Layout: Storefront.Shell, Params: ($Category: String), Url: 'menu/{Category}') {
   snippetcall snip1 (Snippet: Storefront.MenuSkeleton)
   dataview dv2 (DataSource: microflow Storefront.DS_Ui_Menu(Category = $Category, Query = '')) {
-    container ctn3 (Class: 'screen has-bottom-nav scr-02') {
-      snippetcall snip4 (Snippet: Storefront.ShellTop, Params: (Ui = $currentObject))
-      container ctn5 (Class: 'layout') {
-        snippetcall snip6 (Snippet: Storefront.ShellSidebar, Params: (Ui = $currentObject))
-        htmlelement html7 (tagName: '__customTag__', tagNameCustom: 'main', Class: 'content') {
-          attribute at8 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
-          attribute at9 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
-          tagcontentcontainer slot10 {
-            snippetcall snip11 (Snippet: Storefront.MenuContent, Params: (Ui = $currentObject))
+    container ctn3 (Visible: $currentObject/IsMissing) {
+      snippetcall snip4 (Snippet: Storefront.NotFoundContent, Params: (Ui = $currentObject))
+    }
+    container ctn5 (Class: 'screen has-bottom-nav scr-02', Visible: not($currentObject/IsMissing)) {
+      snippetcall snip6 (Snippet: Storefront.ShellTop, Params: (Ui = $currentObject))
+      container ctn7 (Class: 'layout') {
+        snippetcall snip8 (Snippet: Storefront.ShellSidebar, Params: (Ui = $currentObject))
+        htmlelement html9 (tagName: '__customTag__', tagNameCustom: 'main', Class: 'content') {
+          attribute at10 (attributeName: 'id', attributeValueType: 'template', attributeValueTemplate: 'main')
+          attribute at11 (attributeName: 'tabindex', attributeValueType: 'template', attributeValueTemplate: '-1')
+          tagcontentcontainer slot12 {
+            snippetcall snip13 (Snippet: Storefront.MenuContent, Params: (Ui = $currentObject))
           }
         }
       }
-      snippetcall snip12 (Snippet: Storefront.ShellBottom, Params: (Ui = $currentObject))
+      snippetcall snip14 (Snippet: Storefront.ShellBottom, Params: (Ui = $currentObject))
     }
   }
 };
