@@ -58,6 +58,7 @@ grant execute on microflow Storefront.ACT_Copied to Storefront.Guest;
 grant execute on microflow Storefront.ACT_Coupon_Apply to Storefront.Guest;
 grant execute on microflow Storefront.ACT_Coupon_Remove to Storefront.Guest;
 grant execute on microflow Storefront.ACT_Lookup_Find to Storefront.Guest;
+grant execute on microflow Storefront.ACT_Menu_Reload to Storefront.Guest;
 grant execute on microflow Storefront.ACT_Order_Refresh to Storefront.Guest;
 grant execute on microflow Storefront.ACT_Order_Rollback to Storefront.Guest;
 grant execute on microflow Storefront.ACT_Payment_Cancel to Storefront.Guest;

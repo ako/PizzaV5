@@ -126,11 +126,18 @@ begin
   end if;
 end;
 
+/** Has the cards and the result line read again after the search or a filter changed: the client does not do so for a change of its own. */
+create or modify microflow Storefront.ACT_Menu_Reload ($Ui: Storefront.Ui)
+folder 'Menu'
+begin
+  change $Ui refresh;
+end;
+
 /** Typing in the menu search: redraws the cards. */
 create or modify nanoflow Storefront.NF_Menu_Search ($Ui: Storefront.Ui)
 folder 'Menu'
 begin
-  change $Ui ("Query" = $Ui/"Query") refresh;
+  call microflow Storefront.ACT_Menu_Reload (Ui = $Ui);
 end;
 
 /** Switches a diet filter on or off. */
@@ -140,6 +147,7 @@ begin
   change $Ui ("IsVegetarianOnly" = if $Filter = 'vegetarian' then not($Ui/"IsVegetarianOnly") else $Ui/"IsVegetarianOnly",
     "IsVeganOnly" = if $Filter = 'vegan' then not($Ui/"IsVeganOnly") else $Ui/"IsVeganOnly",
     "IsSpicyOnly" = if $Filter = 'spicy' then not($Ui/"IsSpicyOnly") else $Ui/"IsSpicyOnly") refresh;
+  call microflow Storefront.ACT_Menu_Reload (Ui = $Ui);
 end;
 
 /** Clears the search and the filters. */
@@ -147,6 +155,7 @@ create or modify nanoflow Storefront.NF_Menu_ShowAll ($Ui: Storefront.Ui)
 folder 'Menu'
 begin
   change $Ui ("Query" = '', "IsVegetarianOnly" = false, "IsVeganOnly" = false, "IsSpicyOnly" = false) refresh;
+  call microflow Storefront.ACT_Menu_Reload (Ui = $Ui);
 end;
 
 /** + import in the info panel, with the chosen quantity. */
