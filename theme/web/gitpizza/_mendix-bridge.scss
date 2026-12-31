@@ -46,7 +46,12 @@ textarea.form-control { @extend .textarea; }
 // Shown while the screen's data is on its way.
 .boot { display: none; padding: calc(var(--header-h) + var(--banner-h) + 32px) var(--margin) 0; }
 .mx-placeholder .boot:only-child, .boot:not(:has(~ .mx-dataview .screen)):not(:has(~ .screen)) { display: block; }
-.boot .skeleton { height: 420px; }
+.boot .skeleton, .menu-skeleton .skeleton { height: 420px; }
+// the place of the cards while the products are on their way
+.menu-skeleton { display: none; padding: 16px var(--margin) 0; }
+.menu-main:not(:has(.pcard, .panel.center)) .menu-skeleton { display: block; }
+.menu-main:not(:has(.pcard, .panel.center)) #allergens { display: none; }
+.menu-main:not(:has(.inner)) .menu-skeleton { padding-top: 192px; }
 .coupon-form { display: flex; gap: 8px; align-items: stretch; }
 .coupon-form .mx-textbox { flex: 1; min-width: 0; }
 .coupon > div:has(.badge) ~ .mx-dataview .coupon-form:not(.open) { display: none; }
