@@ -96,8 +96,12 @@ const status = order => db(`select status from "ordering$pizzaorder" where order
 async function forward(order, target) {
   for (let i = 0; i < 60; i++) {
     if (status(order) === target) return;
-    db(`update "ordering$pizzaorder" set nextstepat = now() at time zone 'utc' where ordernumber = ${number(order)} and nextstepat > now() at time zone 'utc';
-        update "simulation$courier" set nextstepat = now() at time zone 'utc' where status <> 'OFF_DUTY' and nextstepat > now() at time zone 'utc'`);
+    // only this order and its courier: other tests run beside this one. It stops as soon as the order has the status.
+    db(`update "simulation$courier" c set nextstepat = now() at time zone 'utc' from "ordering$pizzaorder" o where o.ordernumber = ${number(order)} and o.status <> '${target}'
+          and c.nextstepat > now() at time zone 'utc' and (c."simulation$courier_pizzaorder" = o.id or (c.status = 'RETURNING' and o.status = 'READY_FOR_DISPATCH'));
+        update "ordering$pizzaorder" set nextstepat = now() at time zone 'utc' where ordernumber = ${number(order)} and status <> '${target}' and nextstepat > now() at time zone 'utc'`);
+    // a full kitchen: the simulated orders ahead, and those that earlier tests left behind, make room
+    if (status(order) === 'QUEUED') db(`update "ordering$pizzaorder" set nextstepat = now() at time zone 'utc' where status in ('QUEUED', 'BAKING') and nextstepat > now() at time zone 'utc' and (source = 'SIMULATOR' or placedat < now() at time zone 'utc' - interval '100 seconds')`);
     await new Promise(r => setTimeout(r, 400));
   }
   throw new Error(`${order} is ${status(order)}, not ${target}`);
@@ -159,4 +163,21 @@ async function coupon(page, code) {
 /** The rows of a list of amounts, by their label. */
 const amount = (page, label) => page.locator('.sum-row, .sum-total').filter({ hasText: label });
 const PHONE = { width: 390, height: 844 }, TABLET = { width: 820, height: 1180 }, DESKTOP = { width: 1440, height: 900 };
-module.exports = { someone, failPayment, orderLog, history, orderRow, serverLog, amount, addPizza, exampleA, exampleB, coupon, configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
+/** Puts an order at a share of its present step, such as half way the bake or the route. */
+const atShare = (order, share, seconds) => db(`update "ordering$pizzaorder" set stagestartedat = now() at time zone 'utc' - interval '${share * seconds} seconds', nextstepat = now() at time zone 'utc' + interval '${(1 - share) * seconds} seconds' where ordernumber = ${number(order)};
+  update "simulation$courier" c set nextstepat = o.nextstepat from "ordering$pizzaorder" o where o.id = c."simulation$courier_pizzaorder" and o.ordernumber = ${number(order)}`);
+/** Finds an order on the lookup page; it opens the tracking page. */
+async function lookup(page, order, email = 'jordan.lee@example.com') {
+  await open(page, 'lookup');
+  await page.getByLabel(/^ORDER_NUMBER/).fill(String(order));
+  await page.getByLabel(/^CONTACT_EMAIL/).fill(email);
+  await page.getByRole('button', { name: 'Find order' }).click();
+}
+/** Places an order with one pizza and opens its tracking page. */
+async function track(page, options = {}) {
+  await add(page, 'pizzas', 'Inferno Payload');
+  const number = await order(page, { contact: someone(), ...options });
+  await open(page, 'order/' + number);
+  return number;
+}
+module.exports = { atShare, lookup, track, someone, failPayment, orderLog, history, orderRow, serverLog, amount, addPizza, exampleA, exampleB, coupon, configure, db, status, forward, cartButton, openCart, toast, sideways, PHONE, TABLET, DESKTOP, signOut, test, expect, open, settled, add, quickAdd, fill, execute, order, ADDRESS, CONTACT };
