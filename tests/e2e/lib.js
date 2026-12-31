@@ -18,6 +18,8 @@ function watch(page) {
     if (r.url().includes('/xas/')) { t.open.add(r); t.last = Date.now(); t.token = r.headers()['x-csrf-token'] || t.token; if (t.token) t.tokens.add(t.token); }
   });
   for (const end of ['requestfinished', 'requestfailed']) page.on(end, r => { if (t.open.delete(r)) t.last = Date.now(); });
+  // the client does not read the body of every answer, and then the browser never calls the request finished
+  page.on('response', r => setTimeout(() => { if (t.open.delete(r.request())) t.last = Date.now(); }, 400));
   return t;
 }
 const test = base.extend({
@@ -82,8 +84,8 @@ const orderLog = order => db(`select '[' || l.tag || '] ' || l.message from "ord
 const history = order => db(`select coalesce(h.fromstatus, '') || ' -> ' || h.tostatus from "ordering$statuschange" h join "ordering$pizzaorder" o on o.id = h."ordering$statuschange_pizzaorder" where o.ordernumber = ${number(order)} order by h.sequence`).split('\n');
 /** Fields of an order. */
 const orderRow = (order, fields) => db(`select ${fields} from "ordering$pizzaorder" where ordernumber = ${number(order)}`);
-/** Lines of the log of the server that contain a text. */
-const serverLog = text => require('fs').readFileSync(process.env.RUNTIME_LOG || require('path').join(__dirname, '../../.mxcli/runtime.log'), 'utf8').split('\n').filter(l => l.includes(text));
+/** Lines of the log of the server that contain a text. After a reset of the demo data the order numbers start again, so older lines do not count. */
+const serverLog = text => require('fs').readFileSync(process.env.RUNTIME_LOG || require('path').join(__dirname, '../../.mxcli/runtime.log'), 'utf8').split(/(?=.*RESET start)/).pop().split('\n').filter(l => l.includes(text));
 /** Runs a statement on the database of the local app. Tests use it only to skip waiting time and to prepare a situation. */
 function db(sql) {
   const { execFileSync } = require('child_process');
