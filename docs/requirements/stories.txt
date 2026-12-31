@@ -1,0 +1,2017 @@
+# The 111 user stories
+
+    This is the list every agent got: 111 user stories in 12 epics, with 462 acceptance criteria. Each story is shown word for word as it stands in the handover package.
+
+    [index.html] ← Back to the report
+
+      - A story counted in the benchmark when Git had a commit with its work. Nobody tested the criteria one by one.
+
+      - The stories point to other parts of the package by their codes: screens (SCR), business rules (BR), functional areas (FD), processes (PR) and simulations (SIM). You can see the screens in the [https://gitpizza.mecowhy.dev] clickable prototype, and the whole package is in [https://github.com/RealMecowhy/git-pizza-mxdev-benchmark] the public repository on GitHub.
+
+      - The numbers of epics and stories have gaps: this is the Lite scope of a larger specification.
+
+    Search the stories
+    All 111EP-01 9EP-02 14EP-03 13EP-04 13EP-05 14EP-06 14EP-07 17EP-09 2EP-10 1EP-13 1EP-14 5EP-15 8
+
+      Open allClose all
+
+  No story matches. Try another word or choose “All”.
+
+## EP-01Shell, navigation and branding
+
+Every screen sits in a consistent IDE-style frame that carries the Git Pizza MxDev brand, tells the visitor that the app is a demo and lets the guest reach every part of the shop in one or two clicks on desktop, tablet and phone.
+
+US-001Customer header and main navigation7 criteriaMust
+
+As a guest, I want a persistent header with the main navigation, search and the cart button, so that I can reach every part of the shop from any page.
+
+RolesG
+ScreensSCR-16, SCR-01, SCR-02, SCR-05, SCR-06, SCR-09
+AreaFD-01
+RulesBR-NAV-*
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given any customer-area screen at a width of 768 px or more, then the header shows, left to right: the official logo (links to SCR-01), the navigation items ./main.js, ./menu.ts, ./checkout.yml, ./track.log, the search box grep --pizza '…' and the cart button with an item count; there is no account button.
+- Given the visitor is on SCR-02, then ./menu.ts is shown as active (accent color color.primary.light and 2 px underline) and is exposed to assistive technology as the current page; the other items are not marked active.
+- Given the cart contains Inferno Payload × 1 and Mate Compiler Tonic × 2, then the cart button shows the count 3 (sum of quantities); when another item is added, then the count updates without a page reload.
+- Given the cart is empty, when the visitor focuses or hovers ./checkout.yml, then the item is disabled, shows the hint that the manifest (cart) is empty and does not navigate. negative case
+- Given the cart is not empty, when the visitor clicks ./checkout.yml, then SCR-06 opens.
+- Given the visitor types truffle in the header search and presses Enter, then SCR-02 opens with the search results for truffle (US-027).
+- Given the visitor clicks the cart button, then the cart opens as a drawer on desktop and tablet (SCR-05).
+
+Notes. ./track.log behavior is specified in US-135. Header height 72 px (phone 56 px, see US-003). Exact texts are owned by 06-ui-specification/.
+
+US-002Project Explorer sidebar (desktop)7 criteriaMust
+
+As a guest on a desktop screen, I want an IDE-style file explorer on the left, so that I can jump to categories and my active order like files in a project.
+
+RolesG
+ScreensSCR-16
+AreaFD-01
+RulesBR-NAV-*
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a customer-area screen at 1200 px or wider, then a 256 px sidebar titled src/pizza-mxdev/ is shown with the items Root, Categories, Active_Deployments and the button New Branch.
+- When the visitor expands Categories, then the four category files pizzas.json, sides.yml, drinks.env, desserts.md are listed in that order; when one is clicked, then SCR-02 opens with that category tab active.
+- When the visitor clicks Root, then SCR-01 opens. When the visitor clicks New Branch, then SCR-02 opens on pizzas.json.
+- Given a guest whose order MX-1061, placed in this browser session, is in BAKING, when Active_Deployments is expanded, then it lists MX-1061 with the BAKING badge; clicking it opens SCR-09 for that order.
+- Given a guest who placed an order in this browser session, then Active_Deployments lists that order (latest only); given a guest without an order in this session, then Active_Deployments is not shown (FD-01 4.1).
+- Given any visitor, then no Logs or Settings item and no account entry are shown. negative case
+- Given a width between 768 and 1199 px, then the sidebar is collapsed to an icon rail or hidden behind a menu button; given a phone width, then it is not shown (navigation via US-003).
+
+Notes. Item labels and their plain meaning: glossary section 1.1.
+
+US-003Phone bottom tab bar7 criteriaMust
+
+As a guest on a phone, I want a bottom tab bar, so that the main areas are reachable with my thumb.
+
+RolesG
+ScreensSCR-16
+AreaFD-01
+RulesBR-NAV-*
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a customer-area screen narrower than 768 px, then a bottom bar (64 px plus safe-area inset) shows three tabs: Source (Menu), Deploy (Cart), Trace (Track), each with icon, dev label and plain label available as accessible name.
+- When Source is tapped, then SCR-02 opens. When Deploy is tapped, then SCR-05 opens as a full page. When Trace is tapped, then the same target as ./track.log opens (US-135).
+- Given the cart holds 3 items, then the Deploy tab shows a count bubble 3; with an empty cart no bubble is shown.
+- Given the phone header (56 px), then it shows the logo (links to SCR-01) and the cart button; the desktop navigation items are not shown.
+- Every tab has a touch target of at least 44 × 44 px; the active tab is highlighted with color.primary.light.
+- Given a modal or bottom sheet is open, then it covers the tab bar (z-index rules in tokens.md section 6).
+- Given a phone width, then there is no fourth tab (no Env or account tab). negative case
+
+US-004DEMO MODE banner4 criteriaMust
+
+As any visitor, I want to be told on every screen that this is a demo with simulated payment, kitchen and delivery, so that I never mistake it for a real shop.
+
+RolesG
+ScreensSCR-16, SCR-40, SCR-41
+AreaFD-01
+RulesBR-NAV-*
+
+#### Acceptance criteria
+
+- Given any screen of the app (shop and error pages), then a 32 px DEMO MODE banner is visible at the top, stating that payments, kitchen and delivery are simulated and that no real order is placed or charged.
+- Given the banner, then it contains only the demo notice: no link or control for roles or accounts. negative case
+- Given a phone width, then the banner shows a shortened text (e.g. DEMO MODE · simulated) on one line without horizontal scrolling.
+- The banner cannot be dismissed. (negative: there is no close button)
+
+US-006Official brand and logo only5 criteriaMust
+
+As the owner, I want the app to use only the Git Pizza MxDev name and official logo, so that every contractor's result carries the same, correct brand.
+
+RolesG
+ScreensSCR-16, SCR-01, SCR-08, SCR-40, SCR-41
+AreaFD-01
+RulesBR-NAV-*
+
+#### Acceptance criteria
+
+- Given any screen, then the brand name is written Git Pizza MxDev and the only logo images used are the Pixel Slice files from assets/brand/ (07-design-system/logo-usage.md section 3), with the accessible name Git Pizza MxDev.
+- Given a text search of the running app's screens, then none of these appear: PIZZA_OS, Pizza MxDev Logo, the triangle logo, logo variants 1–5, the cybernetic/minimalist/modern/neobrutalist or animated SVG logos, the previous raster "git tree pizza" logo. negative case
+- Given the browser tab, then the page title follows TXT-GEN-23: {Screen plain name} — Git Pizza MxDev (e.g. Menu — Git Pizza MxDev); the home page is Git Pizza MxDev — Architect Your Perfect Crust (BR-NAV-18).
+- Given the header at 1440 px and at 390 px, then it shows brand/logo-horizontal.svg (desktop, tablet) or brand/logo-mark.svg (phone) without the brand name repeated as text next to the horizontal logo, every page has the favicon brand/favicon.svg, and the app does not create its own logo variant.
+- The tagline Architect Your Perfect Crust. appears on SCR-01 (US-021).
+
+Notes. Logo usage rules: 07-design-system/logo-usage.md. Images from outside assets/ are not allowed.
+
+US-007Storefront footer3 criteriaMust
+
+As a guest, I want a footer with the store's details and the allergen notice, so that I know who I am ordering from.
+
+RolesG
+ScreensSCR-16
+AreaFD-01
+RulesBR-NAV-*
+
+#### Acceptance criteria
+
+- Given a customer-area page scrolled to the bottom, then the footer shows the store line TXT-NAV-35 (© {year} Git Pizza MxDev — Mission Kitchen · 2140 Folsom Street, San Francisco, CA 94110 · (415) 555-0142), the version line TXT-NAV-36 (./git-pizza-mxdev --version 1.0.0) and the links menu.ts, track.log and allergens.md (TXT-NAV-37 – TXT-NAV-39; FD-01 4.1 step 5).
+- When allergens.md (TXT-NAV-39) is clicked, then a dialog shows the allergen notice text from menu-catalog.md (top of the file; TXT-MENU-34); track.log opens the target of BR-NAV-06.
+- Given the footer, then it contains no dead links. (negative: Stitch links such as "Documentation", "Source Code", "Bug Report", "License" are not shown unless they lead to real content)
+
+US-010Toast notifications5 criteriaMust
+
+As any user, I want short confirmations and error notices that do not block my work, so that I know my action worked or why it did not.
+
+RolesG
+ScreensSCR-16
+AreaFD-01
+RulesBR-NAV-, BR-ERR-
+
+#### Acceptance criteria
+
+- When a guest adds Inferno Payload (Large 14") to the cart, then a success toast names the item (e.g. Inferno Payload added to manifest) and offers View manifest.
+- Success and info toasts disappear after 4 seconds, warning toasts after 6 seconds; error toasts stay until closed (BR-ERR-08).
+- Toasts appear top-right on desktop and tablet and at the top on phone, above all other layers (zIndex.toast), and stack at most 3; a fourth replaces the oldest.
+- Toasts are announced to screen readers (polite live region; errors assertive) and can be closed with the keyboard.
+- Toast text never contains technical error details (stack traces, IDs of internal objects). negative case
+
+US-011Responsive layout switch5 criteriaMust
+
+As any user, I want the app to work at phone, tablet and desktop widths, so that I can use it on any device.
+
+RolesG
+Screensall screens
+AreaFD-01
+RulesBR-NAV-*
+
+#### Acceptance criteria
+
+- Given the breakpoints phone 0–767 px, tablet 768–1199 px and desktop ≥ 1200 px (tokens.md section 5), when the window is resized across a boundary, then the layout switches without reload and without losing entered data.
+- Given any screen at 320 px width or more, then there is no horizontal page scrolling, except inside regions meant to scroll (tables, code blocks). negative case
+- Given a phone width, then drawers (SCR-05) become full pages, modals SCR-04 and SCR-07 become bottom sheets, and interactive elements have touch targets of at least 44 × 44 px.
+- Given the reference width 390 px, then every screen SCR-01 – SCR-10 and SCR-13 can be completed end to end (browse, configure, cart, checkout, pay, track, receipt).
+- Given text zoom 200 %, then no content or function is lost.
+
+US-012Dev labels with plain meaning4 criteriaMust
+
+As a visitor who is not a developer, I want every developer label to also tell me its plain meaning, so that I can use the shop without knowing git or CI/CD.
+
+RolesG
+Screensall screens
+AreaFD-01
+RulesBR-NAV-*
+
+#### Acceptance criteria
+
+- Given any dev label listed in glossary.md section 1, then its plain meaning is available on the same screen as sub-label, tooltip or accessible name (e.g. MANIFEST.LOCK → "Cart", scale_factor → "Size").
+- Given a button that spends money or cancels something, then its accessible name states the plain action: Execute Order --force → "Place order and pay", Rollback order → "Cancel order", CLEAR (rm -rf) → "Empty cart".
+- Given an order status badge (e.g. IN_TRANSIT), then the plain label from order-lifecycle.md section 2 ("On the way") is shown next to it or available as tooltip and accessible name.
+- Given status colors, then every badge also shows its label text; color is never the only carrier of meaning. negative case
+
+## EP-02Menu browsing (module explorer)
+
+A visitor lands on an appetizing, developer-themed home page, browses the four categories, finds items by search, reads ingredients, allergens and prices, and adds items to the cart in one click.
+
+US-021Home hero and terminal intro5 criteriaMust
+
+As a first-time guest, I want a striking landing page that explains the concept in one look, so that I understand what Git Pizza MxDev is and start ordering.
+
+RolesG
+ScreensSCR-01
+AreaFD-02
+RulesBR-MENU-, BR-NAV-
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a guest opens the app URL, then SCR-01 is shown without any account, with the official logo, the headline Architect Your Perfect Crust, a short paragraph (body font) that explains ordering real pizza in a developer's language, and a terminal window with an intro output (e.g. a package-install style text ending in a "ready" line).
+- When the visitor activates the primary CTA git checkout menu, then SCR-02 opens on pizzas.json.
+- Given the hero, then it contains no link to an account, login or demo-role page. negative case
+- Given prefers-reduced-motion: reduce, then the terminal text appears fully at once and the cursor does not blink.
+- Given the hero text, then it contains no invented claims presented as facts (e.g. no 99.9% uptime, 12k+ nodes). negative case
+
+US-022Featured modules carousel5 criteriaMust
+
+As a guest, I want to see the house favorites on the home page, so that I can pick a great pizza without browsing the whole menu.
+
+RolesG
+ScreensSCR-01, SCR-03
+AreaFD-02
+RulesBR-MENU-*, BR-PRICE-01, BR-DATA-12
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given the seed menu, then the carousel shows the six featured published products in menu order: The Root Pizza, Boolean Pepperoni, SQL Supreme, Binary BBQ, Inferno Payload, Low-Mem Garden.
+- Given a featured card, then it shows image or placeholder, dev name, real-world name, version tag, short description, card price (e.g. $14.99 · 12" for The Root Pizza) and the buttons + import (TXT-MENU-29, quick add, US-028) and Configure (opens SCR-03).
+- Given desktop width, then previous/next arrows move the carousel and are keyboard operable; given phone width, then the carousel can be swiped. The carousel does not rotate automatically.
+- Given a featured product is sold out (none in the Lite seed: the sold-out Tiramisu Stack is not featured), when the home page is loaded, then its card shows 404: OUT_OF_STOCK (TXT-STAT-35), + import is disabled and Configure still opens SCR-03 in its sold-out state (US-031).
+- Given a product in status DRAFT or ARCHIVED, then it never appears in the carousel. negative case
+
+US-023Live demo KPIs on the home page6 criteriaMust
+
+As a visitor watching the demo, I want a few live numbers about today's operation on the home page, so that I can see the simulated business is running.
+
+RolesG
+ScreensSCR-01
+AreaFD-02
+RulesBR-MENU-*, BR-SIM-16d, LITE-SEC-02
+ProcessesPR-02
+SimulationsSIM-05, SIM-02
+
+#### Acceptance criteria
+
+- Given SCR-01, then four KPI tiles are shown (TXT-MENU-14, BR-MENU-17): DEPLOYED_TODAY (orders that reached DELIVERED or PICKED_UP today), AVG_PIPELINE_TIME (average of completedAt − paidAt of those orders, rounded half up to whole seconds, mm:ss, — when there are none), KITCHEN_LOAD (occupied oven slots / all slots of the ONLINE ovens, e.g. 4/6 · 67%, labelled HEAVY from 85 %, BR-SIM-16d) and COURIERS_ON_DUTY (couriers not OFF_DUTY: 4 in Lite, because CU-05 is always off duty, BR-DEMO-03a).
+- Given the traffic generator completes another order, then DEPLOYED_TODAY increases by 1 at the latest 10 seconds later while the page is open, or on the next page load; the completion is visible in the server log as ORDER <orderNumber> OUT_FOR_DELIVERY -> DELIVERED … or ORDER <orderNumber> READY_FOR_PICKUP -> PICKED_UP … (LITE-CFG-04).
+- Given a demo reset (start with Simulation.ResetOnStartup = true), then the KPIs show the values derived from the seed orders.
+- All values are calculated from the app's data; no hard-coded marketing numbers are shown. negative case
+- Given orders start and finish baking, then KITCHEN_LOAD changes at the latest 10 seconds later while the page is open.
+- Given the KPIs, then they are aggregates calculated on the server: the guest's browser receives the four values only, never the orders, contact data or addresses behind them (LITE-SEC-02). negative case
+
+Assumption A-73 (UI specification) applies: the four home KPIs above replace the decorative Stitch values (99.9% Uptime, 30m Compile Time, 12k+ Nodes, 0 Fatal Exceptions).
+
+US-024Live build status of my active order on the home page6 criteriaMust
+
+As a guest with an order in progress, I want to see its pipeline on the home page, so that I know its state without opening the tracking page.
+
+RolesG
+ScreensSCR-01, SCR-09
+AreaFD-02
+RulesBR-MENU-, BR-TRK-, BR-ORD-20
+ProcessesPR-02
+SimulationsSIM-07
+
+#### Acceptance criteria
+
+- Given a guest whose order placed in this browser session is in BAKING, when SCR-01 is loaded, then a Live Build Status panel shows MX-<number>, the five-stage mini pipeline with stage 2 BAKING active, the ETA Est. completion: ~{HH:mm} (TXT-MENU-18), the last three customer-visible log lines and the link MONITOR PIPELINE → (TXT-MENU-19) to SCR-09.
+- Given that order moves to QA_CHECK, then the panel shows stage 3 active within 10 seconds without reload (BR-MENU-18).
+- Given a guest placed an order in this browser session that is still open, then the panel shows that order; a guest in a new browser session sees no order. negative case
+- Given the viewer's latest open order is PAYMENT_FAILED, then the panel shows the payment-failed state with a link to SCR-09 where payment can be retried (US-113).
+- Given the viewer has no open order, then the panel is not shown (SCR-01 section 5). negative case
+- Given the order reaches DELIVERED while SCR-01 is open, then the panel shows the final state DEPLOYED for 60 seconds and then disappears, unless another order is open (SCR-01 E-13).
+
+Notes. With several open orders, the most recently placed one is shown.
+
+US-025Category tabs and product cards8 criteriaMust
+
+As a guest, I want to browse the menu by category with clear, appetizing cards, so that I can compare items and prices quickly.
+
+RolesG
+ScreensSCR-02
+AreaFD-02
+RulesBR-MENU-*, BR-PRICE-01, BR-PRICE-11, BR-DATA-10
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given SCR-02, then four file tabs are shown in this order: pizzas.json (Pizzas), sides.yml (Sides & Dips), drinks.env (Drinks), desserts.md (Desserts); pizzas.json is active by default and the page heading is Build Your Instance.
+- Given the seed data, then the tabs contain 12, 5, 5 and 3 products, in catalog order.
+- Given a pizza card, then it shows: the product photo (the placeholder IMAGE_PENDING // <file name> of assets README section 2 only for a product without photo), dev name, real-world name, module path (e.g. ./pizzas/root-pizza.ts), version tag, short description, badges, spice indicator when the spice level is not NONE (e.g. HOTFIX_SPICY: HOT on Inferno Payload), diet badge (<Vegetarian /> or <Vegan />), the card price and the buttons Configure and + import.
+- Given the cards, then prices are: The Root Pizza $14.99 · 12", Calzone Container $16.49 · 12", Binary BBQ $19.99 · 12", Garlic Knot Loop $6.50, Mate Compiler Tonic $4.50, Tiramisu Stack $7.50; non-pizza cards show the serving (e.g. 12 fl oz can).
+- Given any of the 25 seed products (e.g. Binary BBQ, The Root Pizza, Mate Compiler Tonic), then its card shows the real product photo from assets/products/ (<code>-<moduleKey>.jpg, e.g. pz-01-root-pizza.jpg); no seed product shows the placeholder.
+- Given Low-Mem Garden, then it shows <Vegan />; given The Root Pizza, then it shows <Vegetarian /> and <Classic />; given Boolean Pepperoni, then it shows <BestSeller /> and HOTFIX_SPICY: MILD.
+- Given a product in status DRAFT or ARCHIVED, then it does not appear on SCR-02. negative case
+- Given tablet width, then cards are in 2 columns; phone width, 1 column; desktop, at least 2 columns next to the US-032 panel.
+
+US-026Ingredients shown as a code block4 criteriaMust
+
+As a developer-customer, I want each pizza's ingredients written as a small code snippet, so that the menu speaks my language while staying readable.
+
+RolesG
+ScreensSCR-01, SCR-02
+AreaFD-02
+RulesBR-MENU-*
+
+#### Acceptance criteria
+
+- Given The Root Pizza card, then a code block const pizza = { … } shows its default configuration, generated from the data (BR-MENU-06, SCR-02 E-08e): crust = Neapolitan Core, sauce = San Marzano Tomato, cheese = Fior di Latte Mozzarella, toppings = the recipe ingredient names in recipe order (fresh basil, extra-virgin olive oil).
+- Given Quad-Core Formaggi, then the code block shows sauce: null (No Sauce (bianca)) and lists gorgonzola dolce, fontina, parmesan-style hard cheese, extra-virgin olive oil.
+- Given the recipe data of a product, then the code block is generated from it; no snippet text is hard-coded. negative case
+- Given the code block, then syntax colors follow tokens.md section 1.6 (keywords, strings, punctuation) and the block is readable by screen readers as a plain ingredient list.
+
+US-027Menu search (grep)7 criteriaMust
+
+As a guest, I want to search the whole menu by name, dish or ingredient, so that I find what I am craving fast.
+
+RolesG
+ScreensSCR-02, SCR-16
+AreaFD-02
+RulesBR-MENU-*
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given the search box (grep --pizza '…'), when at least 2 characters are entered, then published products of all categories whose dev name, real-world name, short description or default ingredient names contain the text (case-insensitive) are listed, grouped by category, with a result count.
+- When the visitor searches jalap, then exactly 3 results appear: Inferno Payload, Hawaiian Legacy Fix, Jalapeño Patch Dip.
+- When the visitor searches MARGHERITA, then The Root Pizza is found (via its real-world name).
+- When the visitor searches basil, then The Root Pizza, Binary BBQ, The Clean Code and Calzone Container are found.
+- When the visitor searches xyz, then the no-results state shows illustrations/no-results.png (or its placeholder), grep: no modules match 'xyz' with its hint (TXT-MENU-25) and a Clear search action that restores the category tabs. negative case
+- When only 1 character is entered, then no search runs and the hint "Type at least 2 characters to search." (TXT-MENU-64) is shown. negative case
+- When the visitor searches tiramisu, then the sold-out Tiramisu Stack appears in the results with its sold-out state (US-031); draft and archived products never appear.
+
+US-028Quick add (+ import)6 criteriaMust
+
+As a guest, I want to add an item with its default configuration in one click, so that ordering a favorite is fast.
+
+RolesG
+ScreensSCR-01, SCR-02, SCR-05
+AreaFD-02
+RulesBR-MENU-, BR-CART-, BR-PRICE-02, BR-DATA-12
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When a guest clicks + import on The Root Pizza, then one cart line "The Root Pizza, Medium 12", default crust, sauce and cheese, full recipe" with unit price $14.99 is added and a toast confirms it (US-010).
+- When the guest clicks + import on The Root Pizza again, then the existing line's quantity becomes 2 (same configuration is merged, US-049); no second line is created.
+- When the guest clicks + import on Cola Cache, then a line "Cola Cache, Regular, $2.75" is added.
+- Given fresh jalapeños (jalapeno, removable) are out of stock (seed, BR-DEMO-03a), when + import is clicked on Inferno Payload, then the line is added without fresh jalapeños, the price stays $18.49 and the toast says that fresh jalapeños are unavailable today and were left out.
+- Given a sold-out product (Tiramisu Stack), then + import is disabled. negative case
+- Given a line of that configuration already has quantity 10, when + import is clicked, then the quantity stays 10 and a message says the maximum per line is 10. negative case
+
+US-029Item info for sides, drinks and desserts6 criteriaMust
+
+As a guest, I want to open the details of a side, drink or dessert, so that I can read its description, serving, allergens and calories before adding it.
+
+RolesG
+ScreensSCR-04, SCR-02
+AreaFD-02
+RulesBR-MENU-, BR-CART-, BR-PRICE-04
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When the visitor clicks the Hot Wings Webhook card (or its info icon), then SCR-04 module.info opens (modal on desktop/tablet, bottom sheet on phone) showing: image or placeholder, Hot Wings Webhook, Chicken wings, Calabrian chili glaze, module key, the full description, serving 8 wings + blue cheese dip + celery, price $11.95, 760 kcal, spice MEDIUM, allergens Milk, Eggs, Celery (full EU-14 captions) and the allergen notice.
+- Given Mate Compiler Tonic, then SCR-04 additionally shows caffeine 150 mg and the <Vegan /> flag.
+- When the visitor sets quantity 2 and clicks + import (TXT-MENU-29), then the line is added with quantity 2 (line total $9.00 for 2 × Mate Compiler Tonic) and the modal closes with the toast TXT-MENU-35.
+- Quantity can be set from 1 to 10; the minus control is disabled at 1 and the plus control at 10. negative case
+- Given the item is sold out (Tiramisu Stack), then SCR-04 shows 404: OUT_OF_STOCK and the add button is disabled. negative case
+- The modal closes with the close button, the Escape key and a click on the backdrop; focus returns to the card.
+
+US-030Allergen and nutrition info for pizzas4 criteriaMust
+
+As a guest with a food allergy, I want to see a pizza's allergens, diet flags and calories before configuring it, so that I can choose safely.
+
+RolesG
+ScreensSCR-04, SCR-02, SCR-03
+AreaFD-02
+RulesBR-MENU-*, BR-DATA-10, BR-DATA-11
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When the visitor clicks the info icon on Binary BBQ, then SCR-04 shows the full description, the default recipe as a code block (BR-MENU-06), allergens Cereals containing gluten, Milk, Mustard (TXT-STAT-37), the diet state Not vegetarian (TXT-MENU-50), calories 1,020–1,990 kcal (whole pizza, by size) (TXT-MENU-52) and the allergen notice.
+- Given the pizza variant of SCR-04, then it offers Configure this module → (TXT-MENU-51, opens SCR-03) and + import (default configuration, BR-MENU-09), and shows the note "Default build. Changes in the configurator update allergens." (TXT-MENU-59)
+- Given Low-Mem Garden, then SCR-04 shows allergens Cereals containing gluten, Tree nuts (TXT-STAT-37) and <Vegan />.
+- Given any product, then the allergen notice from menu-catalog.md (including the Gluten-Free Fork disclaimer) is shown. (negative: no "allergen-free" claims)
+
+US-031Sold-out products4 criteriaMust
+
+As a guest, I want to see which items are sold out today, so that I do not try to order something the kitchen cannot make.
+
+RolesG
+ScreensSCR-01, SCR-02, SCR-03, SCR-04
+AreaFD-02
+RulesBR-MENU-*, BR-DATA-12
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given Tiramisu Stack is sold out (seed, BR-DEMO-03a), when a guest loads SCR-02, then its card stays in its place on desserts.md, shows SOLD_OUT / 404: OUT_OF_STOCK, the image is dimmed and + import is disabled.
+- Given an ingredient that is fixed on a pizza is out of stock (e.g. pulled_pork on Binary BBQ; not in the Lite seed), when SCR-02 is loaded, then that pizza is shown as sold out and cannot be configured or added.
+- Given ingredient jalapeno (removable on Inferno Payload and Hawaiian Legacy Fix) is out of stock (seed), then both pizzas stay orderable (US-028 AC4, US-051).
+- Given a sold-out product, when its configurator URL is opened directly, then SCR-03 shows the sold-out state with the add button disabled. negative case
+
+Notes. In Lite availability is a seed value and does not change while the app runs (BR-DEMO-03a): Tiramisu Stack is sold out and jalapeno is out of stock, nothing else. AC2 and AC5 describe the rule for any other sold-out state. Lines already in carts: US-071.
+
+US-032Terminal Debugger cart panel (desktop menu)5 criteriaMust
+
+As a guest on desktop, I want a live cart summary next to the menu, so that I see what I have added without opening the cart.
+
+RolesG
+ScreensSCR-02, SCR-05, SCR-06
+AreaFD-02
+RulesBR-MENU-, BR-CART-, BR-PRICE-04, BR-PRICE-06
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given SCR-02 at 1200 px or wider, then a 320 px right panel titled Terminal Debugger (session: active_order) lists each cart line (quantity, name, size, line total; TXT-MENU-41), the item count and the total Total Output: (TXT-MENU-42).
+- When an item is added from the menu, then the panel updates immediately.
+- Given an empty cart, then the panel shows the empty-cart lines TXT-MENU-40 with a blinking cursor (static with reduced motion) and EXECUTE ORDER is disabled with the hint TXT-NAV-06.
+- Given a non-empty cart, then cat MANIFEST.LOCK (TXT-MENU-44) opens SCR-05 and EXECUTE ORDER (TXT-MENU-43) opens SCR-06.
+- Given a width below 1200 px, then the panel is not shown. negative case
+
+US-033Dietary quick filter4 criteriaCould
+
+As a vegetarian or vegan guest, I want to filter the menu by diet, so that I only see items I can eat.
+
+RolesG
+ScreensSCR-02
+AreaFD-02
+RulesBR-MENU-*, BR-DATA-10
+
+#### Acceptance criteria
+
+- Given the filter chips --vegetarian, --vegan, --spicy on SCR-02 (TXT-MENU-46, BR-MENU-20), when --vegetarian is selected on pizzas.json, then exactly The Root Pizza, Truffle Kernel, Quad-Core Formaggi, The Clean Code and Low-Mem Garden are shown.
+- When --vegan is selected on pizzas.json, then only Low-Mem Garden is shown; on drinks.env all 5 drinks are shown.
+- When a filter leaves a category empty (e.g. --vegan on desserts.md), then the empty state TXT-MENU-65 ("No module in desserts.md matches these filters.") with Show all is shown. negative case
+- The filter combines with the search (US-027).
+
+US-034Menu loading state2 criteriaShould
+
+As a guest on a slow connection, I want to see that the menu is loading, so that I do not think the page is broken.
+
+RolesG
+ScreensSCR-02
+AreaFD-02
+RulesBR-MENU-, BR-ERR-
+
+#### Acceptance criteria
+
+- Given the product list is still loading, then SCR-02 shows skeleton cards in the card layout (no empty page, no layout jump when data arrives).
+- Given loading fails, then the error notice of US-287 is shown with a retry action. negative case
+
+## EP-03Pizza configurator (dependency manager)
+
+A guest configures one pizza — size, crust, sauce, cheese, extra toppings, removed ingredients — and always sees the correct price, allergens and diet flags before adding it to the cart.
+
+US-041Open the configurator with the default configuration4 criteriaMust
+
+As a guest, I want the configurator to open with the pizza exactly as listed on the menu, so that I only change what I care about.
+
+RolesG
+ScreensSCR-03, SCR-01, SCR-02, SCR-04
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-01, BR-PRICE-02
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When the visitor clicks Configure on Inferno Payload (SCR-02, SCR-01 carousel or SCR-04), then SCR-03 configure_module.ts opens with the header ./pizzas/inferno-payload.ts, version v2.4, the product photo, dev and real-world name and the description.
+- Given Inferno Payload just opened, then the selection is: size Medium 12", crust CR-01 neapolitan_core, sauce SA-01 san_marzano, cheese CH-02 buffalo_mozzarella, no extras, recipe items spianata calabrese (fixed), Calabrian chili oil, crushed red pepper included; fresh jalapeños are shown with SOLD_OUT (TXT-CONF-24) and left out, because jalapeno is out of stock in the seed (US-051); unit price $18.49.
+- Given any pizza opened with the default configuration, then the unit price equals its card price (BR-PRICE-01).
+- Given a direct link to the configurator of an archived or draft product, then SCR-40 is shown. negative case
+
+US-042Choose the size (scale_factor)5 criteriaMust
+
+As a guest, I want to choose Small, Medium or Large, so that the pizza fits my appetite and the price updates at once.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-02, BR-PRICE-03
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given The Root Pizza, then the size control offers Small 10" · 6 slices $11.99, Medium 12" · 8 slices $14.99, Large 14" · 8 slices $17.99.
+- Given The Root Pizza with extra EX-01 extra_cheese, when the size changes Medium → Large → Small, then the unit price changes $16.99 → $20.49 → $13.49 (extra price follows the size, BR-PRICE-03).
+- Given The Root Pizza Medium with crust CR-04 cheese_stuffed_v2 ($17.49), when Small is chosen, then the crust resets to CR-01, a notice explains that Cheese-Stuffed v2 is only available for Medium and Large, and the price is $11.99. negative case
+- Given The Root Pizza Small with crust CR-05 gluten_free_fork ($14.99), when Large is chosen, then the crust resets to CR-01 with a notice and the price is $17.99. negative case
+- Given Calzone Container, then only Medium 12" · 1 piece $16.49 is offered and the size cannot be changed.
+
+US-043Choose the crust (core_kernel)5 criteriaMust
+
+As a guest, I want to choose the crust, including gluten-free and stuffed options, so that the base suits my taste or diet.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-02
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a pizza at Medium, then five crusts are listed with key, name, description and surcharge: CR-01 $0.00, CR-02 $0.00, CR-03 +$1.50, CR-04 +$2.50, CR-05 +$3.00; CR-05 is disabled with the hint 10" only. negative case
+- Given a pizza at Small, then CR-04 is disabled with the hint that it is available for Medium and Large only. negative case
+- When CR-03 sourdough_build is chosen on The Root Pizza Medium, then the unit price is $16.49.
+- Given Calzone Container (crustSelectable = false), then the crust shows CR-01 Neapolitan Core as fixed (read-only) with a note that the crust cannot be changed for this module.
+- Exactly one crust is selected at any time; the selected option is highlighted (color.primary.subtle background and 2 px border).
+
+US-044Choose sauce and cheese (base_layer, cheese_driver)5 criteriaMust
+
+As a guest, I want to change the sauce and the cheese, so that I can make a white pizza, a vegan pizza or a richer one.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-02
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given any pizza, then the sauces SA-01 – SA-06 and the cheeses CH-01 – CH-04 are listed; exactly one of each is selected; the product's default is marked default.
+- When SA-04 truffle_cream is chosen on The Root Pizza Medium, then the unit price is $16.99 (+$2.00); when CH-02 buffalo_mozzarella is also chosen, then it is $18.99.
+- Given Truffle Kernel Medium (default sauce SA-04), then the price is $20.49 with no truffle surcharge; when SA-01 is chosen, then the price stays $20.49.
+- Given Inferno Payload Medium (default cheese CH-02), when CH-01 is chosen, then the price stays $18.49 (a default option never costs extra and switching away never reduces the base price). negative case
+- When CH-03 vegan_cashew_mozz is chosen on The Root Pizza Medium, then the price is $16.49; when CH-04 no_cheese is chosen, then it is $14.99.
+
+US-045Add extra toppings (inject dependencies)7 criteriaMust
+
+As a guest, I want to add extra toppings up to the allowed number, so that I can build the pizza I want.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-02, BR-PRICE-03
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a pizza at Medium, then the 25 extras EX-01 – EX-25 are listed with key, name, version tag and price for the chosen size: STANDARD +$2.00, PREMIUM +$3.00; a counter shows 0/5.
+- When EX-11 cherry_tomatoes is added to Inferno Payload Large, then the unit price changes from $22.50 to $25.00 and the counter shows 1/5.
+- Given Boolean Pepperoni Large with crust CR-04, cheese CH-02, extras EX-11 and EX-21 and oregano removed, then the unit price is $30.99 (the calculation of information model Example C, with the STANDARD extra Cherry tomatoes in place of Jalapeños, which are out of stock in Lite).
+- Given 5 extras are selected on a pizza, then all other extras are disabled and a message says the maximum of 5 dependencies is reached; when one is removed, then the others are enabled again. negative case
+- Given Calzone Container, then the counter shows 0/3 and a fourth extra cannot be added. negative case
+- When EX-16 spicy_pepperoni is added to Boolean Pepperoni (which already has pepperoni), then it is accepted as an extra portion at $3.00 (Medium).
+- Each extra can be selected at most once (toggle on/off).
+
+US-046Remove default ingredients (unlink)4 criteriaMust
+
+As a guest, I want to remove ingredients I do not like, for free, so that the pizza is made the way I want.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-02
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given Inferno Payload, then Calabrian chili oil and crushed red pepper show an Unlink control (fresh jalapeños are out of stock and shown as SOLD_OUT (TXT-CONF-24), US-051 AC1), and spianata calabrese shows a lock with the hint signature ingredient and cannot be removed. negative case
+- When Calabrian chili oil is unlinked, then it is shown struck through as removed, the price stays $18.49 and it can be linked again with one click.
+- Given SQL Supreme, then all six recipe items can be removed at the same time.
+- Given Quad-Core Formaggi, then gorgonzola dolce, fontina and parmesan-style hard cheese are fixed; only extra-virgin olive oil can be removed.
+
+US-047Live allergens and diet flags8 criteriaMust
+
+As a guest with dietary needs, I want allergens and vegetarian/vegan flags to update with every change, so that I know exactly what I am ordering.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-DATA-10, BR-DATA-11
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given Low-Mem Garden with the default configuration, then the allergen line shows "Allergens: Cereals containing gluten, Tree nuts" (TXT-CONF-28, TXT-STAT-37) and the flag <Vegan />.
+- When crust CR-04 cheese_stuffed_v2 is chosen on Low-Mem Garden Medium, then Milk is added to the allergens and the flag changes to <Vegetarian /> (no longer vegan).
+- When Low-Mem Garden is set to Small with crust CR-05 gluten_free_fork, then the allergens show only Tree nuts, the flag stays <Vegan /> and the price is $16.49.
+- When EX-16 spicy_pepperoni is added to The Root Pizza, then the vegetarian flag disappears.
+- When CH-04 no_cheese is chosen on The Root Pizza, then the allergen line (TXT-CONF-28) shows only Cereals containing gluten and the flag is <Vegan />.
+- When the sauce of Binary BBQ is changed to SA-01, then Mustard is still shown because the fixed pulled pork contains mustard. (negative: allergens are never removed while a source remains)
+- Given Hawaiian Legacy Fix, whose fresh jalapeños are out of stock and removed automatically (US-051), then the spice indicator stays MILD (spice is a fixed product attribute).
+- The allergen notice is visible on SCR-03.
+
+US-048Live manifest.json preview4 criteriaMust
+
+As a developer-customer, I want to see my pizza as a live JSON manifest, so that the configuration feels like writing code and I can double-check every choice.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-02, BR-DATA-10, BR-DATA-11
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given SCR-03, then a read-only manifest.json panel shows the keys of SCR-03 E-10 in this order: module, version, size, core_kernel, base_layer, cheese_driver, dependencies, unlinked, instances, unit_price, allergens, vegetarian, vegan (BR-CONF-14).
+- Given Inferno Payload Large with EX-11 and quantity 2, then the preview shows "module": "inferno-payload", "size": "LARGE", "dependencies": ["cherry_tomatoes"], "instances": 2, "unit_price": 25.00 (SCR-03 E-10).
+- When any option changes, then the preview updates immediately and always equals the visible selection and price. (negative: no stale values)
+- Syntax colors follow tokens.md section 1.6; on phone the preview is collapsible and collapsed by default.
+
+US-049Set quantity and add to cart (Build & Deploy)6 criteriaMust
+
+As a guest, I want to add my configured pizza to the cart in the quantity I need, so that I can continue ordering.
+
+RolesG
+ScreensSCR-03, SCR-05
+AreaFD-03
+RulesBR-CONF-, BR-CART-, BR-PRICE-04
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given Inferno Payload Large with EX-11 and quantity 2, then the button Build & Deploy (accessible name "Add to cart") shows $50.00.
+- When it is pressed, then a cart line with that configuration and quantity 2 is created, a toast confirms it and the visitor returns to the page the configurator was opened from.
+- Given the cart already holds the identical configuration with quantity 1, when the same configuration is added with quantity 2, then the existing line becomes quantity 3 (same configuration key) instead of a new line.
+- Given the cart holds Inferno Payload Large with crushed red pepper removed, when Inferno Payload Large with all available ingredients is added, then a second, separate line is created (different configuration).
+- Given merging would exceed 10, then the line is set to 10 and a message says the maximum per line is 10. negative case
+- Quantity is selectable from 1 to 10. (negative: 0 and 11 are not possible)
+
+US-050Edit a cart line in the configurator4 criteriaMust
+
+As a guest, I want to change a pizza that is already in my cart, so that I do not have to delete and rebuild it.
+
+RolesG
+ScreensSCR-05, SCR-03
+AreaFD-03
+RulesBR-CONF-, BR-CART-, BR-PRICE-02
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When the visitor clicks Edit on a pizza line in SCR-05, then SCR-03 opens with that line's size, crust, sauce, cheese, extras, removals and quantity preselected and the button reads Commit to manifest (TXT-CONF-30).
+- When the size is changed to Small and Commit to manifest is pressed, then the same line is updated (no new line) and the cart totals are recalculated.
+- Given the edited configuration equals another line already in the cart, when saved, then the two lines are merged (quantities added, maximum 10).
+- When the visitor leaves the configurator without committing (back arrow or browser back, SCR-03 section 2), then the cart line is unchanged (BR-CONF-21). negative case
+
+US-051Unavailable options and ingredients4 criteriaMust
+
+As a guest, I want unavailable options to be visibly disabled, so that I never configure something the kitchen cannot make today.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-DATA-12
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given ingredient jalapeno is out of stock (seed, BR-DEMO-03a), when Inferno Payload is opened, then extra EX-09 is disabled with SOLD_OUT (TXT-CONF-24), the recipe item fresh jalapeños is shown as SOLD_OUT (TXT-CONF-24) and is removed from the configuration automatically; the pizza can still be added.
+- Given ingredient buffalo_mozzarella is out of stock, when The Root Pizza is opened, then cheese CH-02 is disabled; given Inferno Payload (default cheese CH-02), then the product is sold out and cannot be configured. negative case
+- Given an option that is not active (isActive = false; none in the Lite seed), then it is not selectable for any pizza.
+- Given ingredient porcini (fixed on Truffle Kernel) is out of stock, then Truffle Kernel shows the sold-out state and EX-25 is disabled for all pizzas.
+
+Notes. In Lite only jalapeno is out of stock and every option is active (BR-DEMO-03a); availability does not change while the app runs. AC2 – AC4 describe the rule for other states.
+
+US-052Price breakdown2 criteriaShould
+
+As a price-conscious customer, I want to see how the unit price is made up, so that I understand every surcharge.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*, BR-PRICE-02, BR-PRICE-03, BR-PRICE-11
+
+#### Acceptance criteria
+
+- Given the configuration of US-045 AC3, then a breakdown lists Boolean Pepperoni Large 14" $20.49, Cheese-Stuffed v2 +$2.50, Buffalo Mozzarella +$2.00, Cherry tomatoes +$2.50, 'Nduja +$3.50, Oregano removed $0.00, unit price $30.99, then × quantity and the line total.
+- Default options and removals show $0.00; lines with $0.00 surcharge for non-default choices (e.g. CR-02) are shown as well.
+
+US-053Phone layout with sticky price bar3 criteriaShould
+
+As a guest on a phone, I want the price and the add button always in reach while I scroll through the options, so that I can finish quickly.
+
+RolesG
+ScreensSCR-03
+AreaFD-03
+RulesBR-CONF-*
+
+#### Acceptance criteria
+
+- Given SCR-03 below 768 px, then the option groups are stacked in the order size, crust, sauce, cheese, default recipe, extras (SCR-03 R2), and a sticky bottom bar shows the unit price × quantity and Build & Deploy.
+- When any option changes, then the sticky bar price updates immediately.
+- The sticky bar never covers form content permanently: the last option group can be scrolled above it. negative case
+
+## EP-04Cart (manifest) and coupons
+
+The visitor reviews and adjusts the cart (MANIFEST.LOCK), applies one coupon with clear feedback, sees correct running totals and moves on to checkout only with an orderable cart.
+
+US-061Review the cart (MANIFEST.LOCK)6 criteriaMust
+
+As a guest, I want to see every item in my cart with its configuration and price, so that I can check my order before paying.
+
+RolesG
+ScreensSCR-05, SCR-16
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-04, BR-PRICE-11
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When the visitor opens the cart (cart button, toast action View manifest, phone tab Deploy), then SCR-05 opens as a 480 px drawer on desktop and tablet and as a full page on phone, titled MANIFEST.LOCK with the item count.
+- Given the cart of information-model Example A (Inferno Payload Large, Binary BBQ Large, Mate Compiler Tonic × 2), then three lines are shown with line totals $22.50, $24.00, $9.00 and the subtotal $55.50.
+- Given a pizza line, then it shows dev name, real-world name, size, the configuration differences from the default (non-default crust, sauce and cheese, + extras, − removed ingredients), unit price, quantity (instances:), line total and the actions Edit (US-050) and rm (US-064).
+- Given Inferno Payload Large with EX-11 added and crushed red pepper removed, then the line shows + Cherry tomatoes, − Crushed red pepper and − Fresh jalapeños (out of stock, removed automatically, US-051).
+- The drawer closes with its close button, Escape and a backdrop click; the page behind keeps its state.
+- Given a side, drink or dessert line, then no Edit action is shown (only quantity and rm). negative case
+
+US-062Empty cart state2 criteriaMust
+
+As a guest, I want a helpful empty cart, so that I know what to do next.
+
+RolesG
+ScreensSCR-05
+AreaFD-04
+RulesBR-CART-*
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given the cart has no lines, then SCR-05 shows the empty state: the illustration illustrations/empty-cart.png, a short terminal-style message that the manifest is empty and the CTA git checkout menu (opens SCR-02).
+- Given the empty state, then no totals block, no coupon field and no checkout button are shown. negative case
+
+US-063Change the quantity of a line5 criteriaMust
+
+As a guest, I want to change how many of an item I order, so that I do not have to add it again.
+
+RolesG
+ScreensSCR-05
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-04
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given the Example A cart, when the quantity of Mate Compiler Tonic is increased from 2 to 3, then its line total becomes $13.50 and the subtotal $60.00 without reload.
+- Given a line with quantity 1, then the minus control is disabled (removal is done with rm). negative case
+- Given a line with quantity 10, then the plus control is disabled with the hint that the maximum per line is 10. negative case
+- Given the cart holds 30 items in total, then every plus control and every add action (US-028, US-049, US-029) is blocked with the message that a manifest can hold at most 30 items. negative case
+- Given a coupon whose minimum is no longer met after a decrease, then the coupon state and message update immediately (US-067).
+
+US-064Remove a line (rm)2 criteriaMust
+
+As a guest, I want to remove an item, so that I only pay for what I want.
+
+RolesG
+ScreensSCR-05
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-04
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When the visitor clicks rm (accessible name "Remove <product>") on Binary BBQ in the Example A cart, then the line disappears immediately, the subtotal becomes $31.50 and a toast confirms the removal.
+- When the last line is removed, then the empty state (US-062) is shown and an applied coupon is removed as well.
+
+US-065Clear the cart (rm -rf)3 criteriaMust
+
+As a guest, I want to empty the cart in one action, so that I can start over.
+
+RolesG
+ScreensSCR-05
+AreaFD-04
+RulesBR-CART-*
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When the visitor clicks CLEAR (rm -rf) (accessible name "Empty cart"), then a confirmation asks to remove all items and states the item count.
+- When confirmed, then all lines and the coupon are removed and the empty state is shown.
+- When cancelled, then the cart is unchanged. negative case
+
+US-066Apply a coupon4 criteriaMust
+
+As a guest, I want to enter a coupon code, so that I get the discount I am entitled to.
+
+RolesG
+ScreensSCR-05, SCR-06
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-05, BR-PRICE-06, BR-PRICE-11
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a cart with The Root Pizza Medium and Garlic Knot Loop (subtotal $21.49), when GITHUB_STUDENT is entered in coupon --apply and applied, then the coupon state is APPLIED, the description Student discount: 15% off, up to $10. is shown and a discount line shows −$3.22.
+- When the code is typed as github_student, then it is accepted and displayed as GITHUB_STUDENT (case-insensitive).
+- Given a cart of 4 × Binary BBQ Large (subtotal $96.00), when GITHUB_STUDENT is applied, then the discount is −$10.00 (15 % = $14.40, capped at $10.00).
+- Given a cart with subtotal $21.49, when FREE_DISPATCH is applied, then the state is APPLIED, the description Free delivery on this order. is shown, the discount is $0.00 and the delivery fee is waived at checkout (US-088).
+
+US-067Coupon validation messages5 criteriaMust
+
+As a guest, I want a precise reason when a coupon does not work, so that I know whether I can fix it.
+
+RolesG
+ScreensSCR-05, SCR-06
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-06
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When PIZZA50 is applied, then the message Coupon not found: PIZZA50 is shown under the field and no coupon is attached (state INVALID). negative case
+- When HOTFIX10 is applied, then the message Coupon HOTFIX10 has expired is shown and no coupon is attached. negative case
+- Given a cart with only The Root Pizza Medium ($14.99), when GITHUB_STUDENT is applied, then the message is Add $5.01 more to use GITHUB_STUDENT. negative case
+- Given a NOT_APPLIED coupon, then it never blocks checkout; the placed order stores no coupon (BR-PRICE-06).
+- The checks run in the order of BR-PRICE-06; only the first failing message is shown.
+
+US-068Remove or replace the coupon3 criteriaMust
+
+As a guest, I want to remove a coupon or try another, so that I can use the best one.
+
+RolesG
+ScreensSCR-05, SCR-06
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-06
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given GITHUB_STUDENT is applied, when the visitor removes it, then the discount line disappears and the totals are recalculated.
+- Given GITHUB_STUDENT is applied, when FREE_DISPATCH is applied, then it replaces GITHUB_STUDENT (one coupon per cart) and the discount line −$3.22 disappears.
+- Given FREE_DISPATCH is applied, when PIZZA50 is entered, then the error is shown and FREE_DISPATCH stays applied. (negative: an invalid code never removes a valid coupon)
+
+US-069Totals in the cart4 criteriaMust
+
+As a guest, I want to see the running totals in the cart, so that I know roughly what I will pay.
+
+RolesG
+ScreensSCR-05
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-04, BR-PRICE-05, BR-PRICE-08, BR-PRICE-11
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given the Example B cart with GITHUB_STUDENT applied, then the totals show Dependencies Subtotal $21.49, Coupon Subsidy (GITHUB_STUDENT) −$3.22, Pipeline Transit Fee and SALES_TAX as "calculated at checkout", and EXEC_TOTAL_OUTPUT $18.27 "before delivery fee, tax and tip" (A-20, TXT-CART-24 – TXT-CART-28).
+- Given the Example A cart without coupon, then the totals show subtotal $55.50 and EXEC_TOTAL_OUTPUT $55.50; tax $4.79 appears only on SCR-06.
+- All amounts use the format $1,024.00; discounts show as −$3.22 (BR-PRICE-11).
+- When any line, quantity or coupon changes, then all totals update immediately. (negative: no stale totals)
+
+US-070Delivery minimum and free-delivery hints3 criteriaMust
+
+As a guest, I want to know whether my cart reaches the delivery minimum and free delivery, so that I can adjust it before checkout.
+
+RolesG
+ScreensSCR-05
+AreaFD-04
+RulesBR-CART-*, BR-PRICE-07, BR-PRICE-13
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a cart with only The Root Pizza Medium ($14.99), then the note "Delivery minimum is $15.00. Add $0.01 more, or choose pickup at checkout." (TXT-CART-30) is shown; the checkout button stays enabled. (negative: the minimum does not block pickup)
+- Given a cart subtotal of $21.49, then the hint says "Add $18.51 more for FREE_DISPATCH (free delivery from $40.00)." (TXT-CART-29, first form).
+- Given a subtotal of $40.00 or more (measured before discount), then the hint says "FREE_DISPATCH unlocked: delivery is free for this order." (TXT-CART-29, second form).
+
+US-071Unavailable lines in the cart3 criteriaMust
+
+As a guest, I want to be told when an item in my cart has become unavailable, so that I can fix my order before paying.
+
+RolesG
+ScreensSCR-05, SCR-06
+AreaFD-04
+RulesBR-CART-*, BR-DATA-12, BR-ORD-03
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a cart line whose product is no longer orderable (sold out, or no longer published), when the visitor opens the cart, then the line is marked 404: OUT_OF_STOCK with the text that it is no longer available today, and offers rm.
+- Given a pizza line whose selected option or ingredient is no longer available (e.g. cheese CH-02 when buffalo_mozzarella is out of stock), then the line is marked unavailable and offers Edit (to pick another cheese) and rm.
+- Given any unavailable line, then the checkout button is disabled with the message "Remove unavailable items from your manifest first." (TXT-CHK-48). negative case
+
+Notes. In Lite availability and prices come from the seed and do not change while the app runs (BR-DEMO-03a), and sold-out items cannot be added (US-028, US-049), so these states do not arise in a normal session. The cart still checks availability on the server whenever it is shown and when the order is placed (BR-ORD-03, US-095).
+
+US-072Cart persistence in the guest session2 criteriaMust
+
+As a guest, I want my cart to survive page reloads and navigation in my browser session, so that I never lose items while I order.
+
+RolesG
+ScreensSCR-05
+AreaFD-04
+RulesBR-CART-*, LITE-SES-02
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a guest with 2 items, when the page is reloaded or the guest navigates through the app, then the cart still holds the 2 items (same browser session).
+- Given a guest in a second browser, then that browser has its own, empty cart. (negative: guest carts are per browser session)
+
+Notes. Lite has no accounts, so there is no customer cart and no cart merge (information model section 2, LITE-SES-02). A cart lost when the session expires: US-286.
+
+US-073Proceed to checkout2 criteriaMust
+
+As a guest, I want to go from the cart to checkout, so that I can place my order.
+
+RolesG
+ScreensSCR-05, SCR-06
+AreaFD-04
+RulesBR-CART-*, BR-ORD-03
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given an orderable cart, when the visitor clicks ./checkout.yml (accessible name "Go to checkout"), then SCR-06 opens with the cart summary.
+- Given a cart with only 4 × Mate Compiler Tonic, then the checkout button is disabled with the message that the order must contain at least one item that is not a drink. negative case
+
+## EP-05Checkout (deploy config)
+
+The visitor chooses delivery or pickup, enters an address inside the delivery zone, gives contact details, chooses a tip, sees the exact total and places the order with Execute Order --force. Payment method selection on the same screen is specified in EP-06 (US-101).
+
+US-081Choose delivery or pickup3 criteriaMust
+
+As a guest, I want to choose delivery or pickup, so that I get my pizza the way that suits me.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-PRICE-07, BR-PRICE-09
+ProcessesPR-01, PR-06
+
+#### Acceptance criteria
+
+- Given SCR-06 opens, then the order-type switch (const method = 'delivery' | 'pickup') is set to DELIVERY.
+- Given the Example B cart with GITHUB_STUDENT, then the DELIVERY total is $26.58; when PICKUP is chosen, then the address block and the tip are hidden and the total becomes $19.85 (no delivery fee, no tip).
+- When the visitor switches from DELIVERY to PICKUP and back, then the address and tip entered before are still there. (negative: no data loss)
+
+US-082Enter a delivery address (.env variables)5 criteriaMust
+
+As a guest, I want to enter my delivery address in clear fields, so that the courier finds me.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-DATA-06, BR-DATA-07, BR-DATA-08
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given DELIVERY, then the fields ADDRESS_LINE_1 (required, max 80), ADDRESS_LINE_2 (optional, max 80), CITY (required, prefilled San Francisco), STATE (required, prefilled CA), ZIP_CODE (required, 5 digits) and DELIVERY_NOTES (optional, max 140) are shown, each with its plain label.
+- When Execute Order --force is pressed with ADDRESS_LINE_1 empty or only spaces, then the field shows ADDRESS_LINE_1 is required and no order is created. negative case
+- When ZIP_CODE is 9410, then the field shows that the ZIP code must be 5 digits. negative case
+- When STATE is typed as ca, then it is stored as CA; when it is C1, then a format error is shown. negative case
+- Given a value longer than the maximum, then the field does not accept more characters.
+
+US-083Delivery-zone check5 criteriaMust
+
+As a guest, I want to know immediately whether the store delivers to my ZIP code, so that I do not complete a form for nothing.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-ORD-03
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- When ZIP_CODE 94105 is entered, then the zone check shows ZONE_OK with Rincon Hill / Financial District · 2.8 mi.
+- When 94110 is entered, then it shows Mission · 0.8 mi.
+- When 94121 is entered, then an error says that 94121 is outside the delivery zone, lists the eight served ZIP codes and offers Switch to pickup (TXT-CHK-61); Execute Order --force is blocked while DELIVERY is selected. negative case
+- Given a zone that is not active (isActive = false; none in the Lite seed), when its ZIP code is entered, then it is treated as outside the zone. negative case
+- When Switch to pickup is clicked, then the order type becomes PICKUP and the error disappears.
+
+US-085Contact details4 criteriaMust
+
+As a guest, I want to give my name, email and phone, so that the store and courier can reach me and I can look up my order later.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-DATA-06, BR-DATA-08, BR-ORD-03
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a guest, then CONTACT_NAME (required, max 80), CONTACT_EMAIL (required) and CONTACT_PHONE (required) are empty and required for both DELIVERY and PICKUP.
+- When the phone is entered as 415 555 0199 or +1 (415) 555-0199, then it is accepted and shown as (415) 555-0199.
+- When the phone is 555-01 or the email is taylor@, then a format error is shown at the field and no order is created. negative case
+- The guest is told that the email is used, together with the order number, to look up the order (SCR-10).
+
+US-086Courier tip4 criteriaMust
+
+As a guest ordering delivery, I want to add a tip for the courier, so that I can reward good service.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-PRICE-09, BR-PRICE-10
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given DELIVERY, then a tip control offers 0%, 10%, 15%, 20% with the amount of each, and 15% is preselected.
+- Given the Example A cart (subtotal $55.50, no discount), then the tip amounts are $0.00, $5.55, $8.33, $11.10 and the totals $60.29, $65.84, $68.62, $71.39.
+- Given a discount, then the tip is calculated on subtotal minus discount (Example B: 15 % of $18.27 = $2.74).
+- Given PICKUP, then no tip control is shown and the tip is $0.00. negative case
+
+US-087Order summary and total6 criteriaMust
+
+As a guest, I want to see a complete breakdown of what I will pay before I place the order, so that there are no surprises.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-PRICE-04, BR-PRICE-05, BR-PRICE-07, BR-PRICE-08, BR-PRICE-09, BR-PRICE-10, BR-PRICE-11, BR-DATA-01
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given SCR-06, then a summary lists the cart lines (name, size, quantity, line total) and the amounts SUBTOTAL_PAYLOAD (TXT-CHK-36), DISCOUNT ({CODE}) (TXT-CHK-37), PIPELINE_TRANSIT_FEE (TXT-CHK-38), SALES_TAX (8.625%) (TXT-CHK-39), COURIER_TIP ({p}%) (TXT-CHK-40) and EXEC_TOTAL (TXT-CHK-41) (BR-CHK-12).
+- Given information-model Example A (delivery, 15 % tip), then the summary shows subtotal $55.50, fee $0.00, tax $4.79, tip $8.33, total $68.62.
+- Given Example B (delivery, GITHUB_STUDENT, 15 % tip), then it shows $21.49, −$3.22, $3.99, $1.58, $2.74, total $26.58.
+- Given Example D (guest, pickup, Quad-Core Formaggi Small + Cold Brew Commit, no coupon), then the summary shows $18.74, discount none, fee $0.00, tax $1.62, tip $0.00, total $20.36.
+- When the order type, address, tip or coupon changes, then the summary updates immediately.
+- Given every worked example of information model section 6.1, then each amount matches to the cent; rounding happens only where BR-PRICE says "round" (half-up). (negative: no floating-point deviations such as $68.61)
+
+US-088Delivery fee5 criteriaMust
+
+As a guest, I want to see when delivery is free and why, so that I can decide whether to add more or use a coupon.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-PRICE-07
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given DELIVERY and subtotal $21.49, then Pipeline Transit Fee is $3.99.
+- Given DELIVERY and subtotal $55.50, then the fee is $0.00 with the note that delivery is free from $40.00.
+- Given DELIVERY, Binary BBQ Large + Inferno Payload Medium (subtotal $42.49) and GITHUB_STUDENT (discount −$6.37), then the fee is $0.00, because the threshold is measured before the discount.
+- Given DELIVERY, subtotal $21.49 and FREE_DISPATCH applied, then the fee is $0.00 with the note FREE_DISPATCH.
+- Given PICKUP, then the fee is $0.00 or not shown. (negative: never $3.99 for pickup)
+
+US-089Minimum delivery order3 criteriaMust
+
+As the store, I want delivery orders to reach a minimum subtotal, so that small orders are picked up instead.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-PRICE-13, BR-ORD-03
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given a cart with only The Root Pizza Medium ($14.99) and DELIVERY, then a message says delivery needs a subtotal of at least $15.00 ($0.01 more) or pickup, and Execute Order --force is blocked. negative case
+- When PICKUP is chosen for the same cart, then the order can be placed with total $16.28 (tax $1.29).
+- Given the Example B cart ($21.49) with discount −$3.22, then delivery is allowed (minimum measured before discount).
+
+US-091Place the order (Execute Order --force)5 criteriaMust
+
+As a guest, I want to place the order with one button once everything is valid, so that the kitchen starts as soon as my payment is through.
+
+RolesG
+ScreensSCR-06, SCR-07
+AreaFD-05
+RulesBR-CHK-*, BR-ORD-01, BR-ORD-02, BR-ORD-03, BR-PRICE-12, BR-DATA-03
+ProcessesPR-01, PR-02, PR-03
+SimulationsSIM-01, SIM-07
+
+#### Acceptance criteria
+
+- Given SCR-06, then the primary button reads Execute Order --force, shows the total and has the accessible name "Place order and pay".
+- Given a valid delivery checkout (Example A, card Visa •••• 4242), when the button is pressed, then exactly one order is created in PAYMENT_PENDING with a new order number MX-<n>, a 7-character commit hash, a tracking token, source GUEST, snapshots of lines, modifiers, contact, address and amounts (total $68.62), payment attempt #1 in PROCESSING with the chosen method, the first two log lines of T-01, and SCR-07 opens in the processing state.
+- Given the order is created, then the cart is not yet cleared (it is cleared only when payment succeeds, BR-ORD-07).
+- When the button is pressed with any invalid or missing field, then every error is shown at its field and in a short error summary, focus moves to the first error and no order is created. negative case
+- When the button is pressed twice quickly, then only one order is created (US-288). negative case
+
+US-092Empty-cart redirect1 criteriaMust
+
+As a guest, I want to be sent back to the menu if I open checkout with an empty cart, so that I never see a broken checkout.
+
+RolesG
+ScreensSCR-06, SCR-02
+AreaFD-05
+RulesBR-CHK-*
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given an empty cart, when SCR-06 is opened (link, URL, browser back button after a paid order), then SCR-02 is shown with an info toast that the manifest is empty. negative case
+
+US-093Pickup details2 criteriaShould
+
+As a guest ordering pickup, I want to see where and roughly when I can collect my order, so that I can plan my walk to the store.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*
+ProcessesPR-06
+SimulationsSIM-09
+
+#### Acceptance criteria
+
+- Given PICKUP, then SCR-06 shows Git Pizza MxDev — Mission Kitchen, 2140 Folsom Street, San Francisco, CA 94110, (415) 555-0142 and an estimated ready time ~HH:mm (now + queueWait + bake + qa at the current speed factor; at 1× about 2 minutes 20 seconds).
+- Given PICKUP, then contact details are still required (US-085). negative case
+
+US-094Coupon re-check for the order type3 criteriaMust
+
+As a guest, I want the coupon to be checked again when I choose delivery or pickup, so that I see the real discount before paying.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*, BR-PRICE-06
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given FREE_DISPATCH applied in the cart, when PICKUP is chosen, then the coupon shows FREE_DISPATCH is valid for delivery orders only (NOT_APPLIED) and the order can still be placed without it. negative case
+- When DELIVERY is chosen again, then FREE_DISPATCH is APPLIED again and the fee is $0.00.
+- Given SCR-06, then the coupon is shown read-only as "Coupon {CODE}: {state message}" (TXT-CHK-52); it can be entered, removed or replaced only in the cart (SCR-05, via Edit manifest; US-066 – US-068) (BR-CHK-11).
+
+US-095Item became unavailable during checkout1 criteriaMust
+
+As a guest, I want to be told if something in my order sold out while I was checking out, so that I am not charged for food the kitchen cannot make.
+
+RolesG
+ScreensSCR-06, SCR-05
+AreaFD-05
+RulesBR-CHK-*, BR-ORD-03, BR-DATA-12
+ProcessesPR-01
+
+#### Acceptance criteria
+
+- Given SCR-06 is open and a product in the cart is no longer orderable when the visitor presses Execute Order --force, then no order is created and a message names the product (e.g. Lava Exception Cake) as no longer available, with a link to the cart. negative case
+
+Notes. In Lite availability does not change while the app runs (BR-DEMO-03a), so this state does not arise in a normal session; the server still checks availability when the order is placed (BR-ORD-03).
+
+US-097Delivery preview map2 criteriaCould
+
+As a guest, I want a small map preview of the route from the store to my ZIP code, so that I feel the delivery is real.
+
+RolesG
+ScreensSCR-06
+AreaFD-05
+RulesBR-CHK-*
+ProcessesPR-05
+SimulationsSIM-04
+
+#### Acceptance criteria
+
+- Given a ZIP code inside the zone, then SCR-06 shows the simulated map (illustrations/map-sf-dark.jpg) with the store marker, a destination marker for the zone and the distance (e.g. 2.8 mi).
+- Given a ZIP outside the zone, then no destination marker is drawn. negative case
+
+## EP-06Simulated payment
+
+Payment looks and behaves like a real payment step — processing, success, realistic failures, retries, refunds — but no real payment data is ever entered and no external provider is called. The outcome is decided by the demo test card the visitor chooses (SIM-01).
+
+US-101Choose a payment method and demo test card5 criteriaMust
+
+As a guest, I want to choose how I pay — and, in this demo, which outcome I want to see — without typing any card data, so that I can try success and failure safely.
+
+RolesG
+ScreensSCR-06, SCR-07
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-03, BR-ORD-04
+ProcessesPR-03
+SimulationsSIM-01
+
+#### Acceptance criteria
+
+- Given SCR-06, then a PAYMENT_PROTOCOL block offers the methods Card, Apple Pay, Google Pay, each marked as simulated.
+- Given Card, then five demo test cards are offered, each with its expected outcome: Visa •••• 4242 — approves, Mastercard •••• 4444 — approves, Visa •••• 0002 — declined, Visa •••• 9995 — insufficient funds, Amex •••• 0005 — gateway timeout.
+- Given the payment block, then there is no field for a card number, expiry date, CVC or cardholder name anywhere in the app. negative case
+- Given Apple Pay or Google Pay, then no test card is shown and the payment always succeeds unless the random failure rate applies (US-112).
+- Given no method could be resolved (e.g. Card without a test card), then Execute Order --force shows an error at the payment block and no order is created. negative case
+
+US-102Payment processing sheet4 criteriaMust
+
+As a guest, I want to see that my payment is being processed, so that I wait instead of pressing the button again.
+
+RolesG
+ScreensSCR-07, SCR-09
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-04
+ProcessesPR-03
+SimulationsSIM-01, SIM-07, SIM-09
+
+#### Acceptance criteria
+
+- Given the order was created (US-091), then SCR-07 opens (modal on desktop/tablet, bottom sheet on phone) in the processing state, showing the method and card label, the amount (e.g. $68.62), a progress indicator and the log line [PAYMENT] Handshake with payment gateway (simulated)….
+- Given Visa •••• 4242 at speed 1×, then the result arrives after 3 seconds (± 2 s simulator tick); at 5× after 1 second.
+- Given the processing state, then the sheet cannot be closed (no close button; Escape and backdrop click do nothing). negative case
+- Given the visitor reloads the page during processing, then the order continues; opening the tracking link shows SCR-09 with the banner Processing payment…, and the result appears there within 5 seconds of being decided.
+
+US-103Successful payment6 criteriaMust
+
+As a guest, I want a successful payment to send my order straight to the kitchen, so that baking starts right away.
+
+RolesG
+ScreensSCR-07, SCR-08, SCR-05
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-02, BR-ORD-07
+ProcessesPR-02, PR-03
+SimulationsSIM-01, SIM-07
+
+#### Acceptance criteria
+
+- Given an order paid with Visa •••• 4242, Mastercard •••• 4444, Apple Pay or Google Pay (random failure 0 %), when processing ends, then the attempt is SUCCEEDED with a transaction ID txn_sim_ + 12 hex characters, the order is QUEUED with paymentStatus PAID, paidAt and queuedAt are set, and one OrderStatusChange PAYMENT_PENDING → QUEUED with actor SIMULATOR is recorded.
+- Then the log contains [PAYMENT] Payment confirmed. TxID txn_sim_… and [KITCHEN] Order queued at position N.
+- Then the cart is emptied (lines and coupon) and the header cart count shows 0.
+- Given coupon GITHUB_STUDENT was APPLIED, then the order stores the coupon and couponCode; given a NOT_APPLIED coupon, then the order stores none.
+- Then SCR-07 closes and SCR-08 opens (US-110).
+- Given the payment succeeded, when the visitor goes back to SCR-06 with the browser back button, then the empty-cart redirect applies (US-092) and no second order can be placed from the old page. negative case
+
+US-104Declined card or insufficient funds5 criteriaMust
+
+As a guest, I want a clear reason when my payment fails, so that I can pick another way to pay.
+
+RolesG
+ScreensSCR-07
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-04, BR-ORD-07
+ProcessesPR-03
+SimulationsSIM-01, SIM-07
+
+#### Acceptance criteria
+
+- Given Visa •••• 0002, when processing ends after 3 seconds, then the order is PAYMENT_FAILED, the attempt is FAILED with code DECLINED, and SCR-07 shows ERROR 402 // PAYMENT_FAILED (TXT-PAY-07) and "Card declined by issuer. Attempt 1 of 3 failed. Choose a payment method and retry, or cancel the order. Your manifest is unchanged." (TXT-PAY-08); the order log gets ERROR 402: Card declined by issuer. Attempt 1 of 3. (TXT-LOG-05). negative case
+- Given Visa •••• 9995, then the failure text is "Insufficient funds" (TXT-PAY-08 with TXT-STAT-26). negative case
+- Given the failure state, then SCR-07 lets the visitor change method and test card and offers Retry payment and Cancel order; the sheet can now be closed (closing leaves the order in PAYMENT_FAILED, reachable on SCR-09).
+- Given a failed payment, then the cart still holds all its lines (BR-ORD-07).
+- Then the log contains [PAYMENT] ERROR 402: <failure text>. Attempt 1 of 3.
+
+US-105Gateway timeout2 criteriaMust
+
+As a demo viewer, I want to see what happens when the payment gateway does not answer, so that the demo shows a realistic technical failure.
+
+RolesG
+ScreensSCR-07
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-04
+ProcessesPR-03
+SimulationsSIM-01, SIM-09
+
+#### Acceptance criteria
+
+- Given Amex •••• 0005 at 1×, then SCR-07 stays in processing for 10 seconds (paymentTimeout) and then shows ERROR 402 // PAYMENT_FAILED (TXT-PAY-07) with "Payment gateway timed out. Attempt 1 of 3 failed. …" (TXT-PAY-08); the order is PAYMENT_FAILED with failure code GATEWAY_TIMEOUT. negative case
+- Given speed 2×, then the timeout occurs after 5 seconds.
+
+US-106Retry payment with another method3 criteriaMust
+
+As a guest whose payment failed, I want to retry with another card or wallet, so that I can still get my pizza.
+
+RolesG
+ScreensSCR-07, SCR-08
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-05, BR-PRICE-12
+ProcessesPR-03
+SimulationsSIM-01, SIM-07
+
+#### Acceptance criteria
+
+- Given attempt 1 failed with Visa •••• 0002, when the visitor selects Apple Pay and presses Retry payment, then attempt 2 is created in PROCESSING for the same amount, the order returns to PAYMENT_PENDING, the log shows [PAYMENT] Retrying payment (attempt 2 of 3)…, and after processing the order is QUEUED and SCR-08 opens.
+- Given the retry, then the order number, commit hash and total are unchanged. (negative: a retry never creates a new order)
+- Given the order's audit trail, then it shows PAYMENT_PENDING → PAYMENT_FAILED → PAYMENT_PENDING → QUEUED.
+
+US-107Third failure rolls the order back4 criteriaMust
+
+As the store, I want an order to be rolled back after three failed payments, so that unpaid orders do not pile up.
+
+RolesG
+ScreensSCR-07, SCR-09
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-05, BR-ORD-07
+ProcessesPR-03, PR-07
+SimulationsSIM-01, SIM-07
+
+#### Acceptance criteria
+
+- Given attempts 1 and 2 failed, when attempt 3 with Visa •••• 9995 fails, then the order is CANCELLED with cancelledBy SYSTEM and reason Payment failed 3 times; the log shows [ROLLBACK] Order rolled back: payment failed 3 times. negative case
+- Then SCR-07 shows the Order rolled back state with an action back to the cart; Retry payment is no longer offered. negative case
+- Then the cart is unchanged; no refund is shown (nothing was paid).
+- When the visitor checks out again, then a new order with a new order number is created.
+
+US-108Cancel the order before payment3 criteriaMust
+
+As a guest whose payment failed, I want to cancel the order, so that I can change my cart or stop.
+
+RolesG
+ScreensSCR-07, SCR-09, SCR-05
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-07, BR-ORD-08
+ProcessesPR-03, PR-07
+SimulationsSIM-07
+
+#### Acceptance criteria
+
+- Given an order in PAYMENT_FAILED, when Cancel order is pressed and confirmed, then the order is CANCELLED with cancelledBy GUEST and reason Cancelled by customer before payment; the log shows [ROLLBACK] Order rolled back by customer before payment.
+- Then SCR-07 closes, the cart SCR-05 is shown with the cart unchanged and the info toast "Order {orderNumber} cancelled. Nothing was charged." (TXT-PAY-16) (BR-PAY-10).
+- Given the order is PAYMENT_PENDING (processing), then no cancel action is offered to the guest. negative case
+
+US-109Abandoned failed payment expires3 criteriaMust
+
+As the store, I want a failed payment that nobody retries to expire, so that the order list stays clean.
+
+RolesSIM
+ScreensSCR-09
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-06, BR-ORD-21
+ProcessesPR-03, PR-07
+SimulationsSIM-01, SIM-09
+
+#### Acceptance criteria
+
+- Given an order in PAYMENT_FAILED at 1×, when 600 seconds pass without retry or cancel, then it becomes CANCELLED with cancelledBy SYSTEM and reason Payment not completed in time; the log shows [ROLLBACK] Payment window expired. Order rolled back.
+- Given speed 10×, then it expires after 60 seconds.
+- Then SCR-09 shows the rolled-back banner with Payment was not completed.
+
+US-110Order confirmation (DEPLOYMENT SUCCESSFUL // 200 OK)7 criteriaMust
+
+As a guest, I want a satisfying confirmation with my order reference and ETA, so that I know the order is in and how to follow it.
+
+RolesG
+ScreensSCR-08, SCR-09
+AreaFD-06
+RulesBR-PAY-, BR-TRK-, BR-ORD-11
+ProcessesPR-01, PR-02
+SimulationsSIM-07
+
+#### Acceptance criteria
+
+- Given a successful payment, then SCR-08 shows the title DEPLOYMENT SUCCESSFUL // 200 OK, the commit hash (e.g. #a3f9c2e) with a copy button, the order number MX-<n>, the ETA as countdown and clock time, the line HARDWARE_CLUSTER · Oven assigned when baking starts · ovens online · thermal load (TXT-PAY-24, A-74), the payment reference (txn_sim_…) with the method label, and the first log lines of the order.
+- When the copy button is pressed, then the hash is copied to the clipboard and a toast confirms it.
+- Given a delivery to 94105 that has just been queued at 1×, with a free oven slot and no courier assigned yet, then the ETA countdown shows 05:47 (± 2 s) (queueWait 20 + bake 90 + qa 30 + courierToStore 30 + handover 5 + trip 172 s).
+- Given any queued order, then SCR-08 names no oven (it is assigned only when baking starts, BR-ORD-11) and shows the live oven summary, e.g. 2/2 ovens online · thermal load 67% (A-74; thermal load = kitchen load of BR-SIM-16d). negative case
+- Given a guest, then SCR-08 shows the personal tracking link with a copy button and says the order can also be found with the order number and email (SCR-10).
+- When Monitor pipeline or the close button is pressed, then SCR-09 for this order opens; reloading SCR-09 does not show SCR-08 again.
+- SCR-08 shows the note "We use your email only to let you look up this order. No emails are sent in this demo." (TXT-CHK-57, SCR-08 E-09a); no email or SMS is sent. negative case
+
+Assumption A-74 (UI specification) applies: the screen inventory lists "assigned oven" on SCR-08, but an oven is assigned only when baking starts (BR-ORD-11). SCR-08 therefore shows "Oven assigned when baking starts" and the live oven summary instead of an oven name.
+
+US-111Simulated refund on cancellation4 criteriaMust
+
+As a guest whose paid order was cancelled, I want to see that my money was refunded, so that I trust the shop.
+
+RolesG
+ScreensSCR-09, SCR-13
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-10, BR-PRICE-14
+ProcessesPR-07
+SimulationsSIM-01
+
+#### Acceptance criteria
+
+- Given a PAID order of $26.58 paid with Visa •••• 4242 is cancelled (by the guest in QUEUED, US-129), then the SUCCEEDED attempt becomes REFUNDED with refundedAt and a refund ID rfd_sim_ + 12 hex characters, and the order's paymentStatus becomes REFUNDED.
+- Then SCR-09 shows Refund of $26.58 issued to Visa •••• 4242 (simulated)., and SCR-13 shows the refund ID and time (US-166 AC2).
+- Given an unpaid order (PAYMENT_PENDING or PAYMENT_FAILED) is cancelled, then no refund is created or shown. negative case
+- The refund is always the full total; there is no partial refund. negative case
+
+US-112Random payment failure rate3 criteriaMust
+
+As the simulator, I want the outcome of a payment to depend only on the chosen test card, so that every run of the demo and of the acceptance tests gives the same result.
+
+RolesSIM
+ScreensSCR-07
+AreaFD-06
+RulesBR-PAY-, BR-ORD-04, BR-SIM-
+ProcessesPR-03
+SimulationsSIM-01
+
+#### Acceptance criteria
+
+- Given randomPaymentFailurePercent = 0 (fixed in Lite, lite-configuration.md section 2), then every attempt with Visa •••• 4242, Mastercard •••• 4444, Apple Pay or Google Pay succeeds.
+- Given any rate, then the failing test cards (0002, 9995, 0005) always fail with their own code. negative case
+- No screen, setting or endpoint changes the rate while the app runs (LITE-CFG-03). negative case
+
+US-113Retry or cancel from the tracking page4 criteriaMust
+
+As a guest who closed the payment sheet, I want to finish or cancel a failed payment from the tracking page, so that I am never stuck.
+
+RolesG
+ScreensSCR-09, SCR-07
+AreaFD-06
+RulesBR-PAY-, BR-TRK-, BR-ORD-05, BR-ORD-08
+ProcessesPR-03
+SimulationsSIM-01
+
+#### Acceptance criteria
+
+- Given an order in PAYMENT_FAILED after attempt 1, when SCR-09 is opened, then the pipeline shows no stage reached and the banner PAYMENT_FAILED // {failure text}. Retry the payment or cancel the order. (TXT-TRK-15) with Retry payment and Cancel order.
+- When Retry payment is pressed, then SCR-07 opens in the failure state so that method and test card can be changed (US-106).
+- When Cancel order is pressed and confirmed, then the order is cancelled as in US-108 AC1, and the visitor stays on SCR-09, which shows the rolled-back banner (TXT-TRK-16, BR-PAY-10).
+- Given an order in PAYMENT_PENDING, then the banner reads Processing payment… and offers no action. negative case
+
+US-114Simulated customers pay through the same gateway2 criteriaMust
+
+As a guest watching the demo, I want simulated orders to go through the same payment simulation as mine, so that the kitchen queue, the couriers and the home page KPIs show realistic activity.
+
+RolesSIM
+AreaFD-06
+RulesBR-PAY-*, BR-ORD-04, LITE-CFG-04, LITE-CFG-06
+ProcessesPR-03, PR-10
+SimulationsSIM-01, SIM-05
+
+#### Acceptance criteria
+
+- Given the traffic generator creates an order (US-265), then it starts in PAYMENT_PENDING with attempt 1 and is decided by the same rules as guest payments; the server log shows its SPAWN <orderNumber> … line and then ORDER <orderNumber> PAYMENT_PENDING -> QUEUED by sim/payment-gateway (LITE-CFG-04, LITE-CFG-06).
+- Given the random failure rate is 0 % in Lite, then the first attempt of every simulated order succeeds: the server log has no ORDER <orderNumber> PAYMENT_PENDING -> PAYMENT_FAILED line for an order with a SPAWN line. negative case
+
+Notes. The mix of methods used by simulated customers is defined in 10-simulations/. The retry of a failed simulated payment (SIM-01) is part of the engine but cannot be triggered in Lite.
+
+## EP-07Order tracking (deployment status)
+
+Guests follow their order live as a CI/CD pipeline — stages, log, ETA and a simulated courier map — and can cancel it while it is still queued.
+
+US-121Open the tracking page4 criteriaMust
+
+As a guest, I want to open the tracking page of my order from wherever I am, so that I can follow it at any time.
+
+RolesG
+ScreensSCR-09, SCR-08, SCR-01, SCR-10
+AreaFD-07
+RulesBR-TRK-*, BR-DATA-05, LITE-SES-03
+ProcessesPR-02
+
+#### Acceptance criteria
+
+- Given a placed order, then SCR-09 can be opened from SCR-08 (Monitor pipeline), the home build-status panel (US-024), the lookup (SCR-10) and the personal tracking link.
+- Given a guest opens the tracking link in another browser (a new guest session), then SCR-09 shows the order (customer-visible data only, LITE-SES-03).
+- Given SCR-09, then the header shows DEPLOYMENT_STATUS, the order number MX-<n>, the commit hash, the order type, the placed time (YYYY-MM-DD HH:mm) and the status badge with its plain label (e.g. BAKING · In the oven).
+- Given a guest opens the order page URL of an order that was not placed or found in this session, without its tracking token, then SCR-40 is shown (the existence of the order is not revealed). negative case
+
+US-122Pipeline stepper5 criteriaMust
+
+As a guest, I want to see my order as five pipeline stages, so that I understand at a glance how far it is.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-20, BR-SIM-16b
+ProcessesPR-02, PR-05, PR-06
+SimulationsSIM-02
+
+#### Acceptance criteria
+
+- Given a delivery order, then the stepper shows QUEUED, BAKING, QA_CHECK, DISPATCH, DEPLOYED; given a pickup order, then QUEUED, BAKING, QA_CHECK, READY_TO_PULL, PULLED.
+- Given a delivery order in READY_FOR_DISPATCH, then stage 4 is current with the sub-label Waiting for courier; given OUT_FOR_DELIVERY, then Courier on the way.
+- Given the current stage, then it is highlighted in its status color with glow; completed stages show a check and the time they were reached (HH:mm); later stages are muted.
+- Given an order 45 seconds into a 90-second bake at 1×, then the BAKING stage shows progress 50%.
+- Given PAYMENT_PENDING or PAYMENT_FAILED, then no stage is reached and the payment banner of US-113 is shown. negative case
+
+US-123Live order log (bash — track.log)4 criteriaMust
+
+As a developer-customer, I want to watch my order's log like a build log, so that the wait is entertaining and transparent.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-02, BR-ORD-20, BR-SIM-16a
+ProcessesPR-02
+SimulationsSIM-07
+
+#### Acceptance criteria
+
+- Given SCR-09, then a terminal pane bash — track.log shows the order's customer-visible log lines as [HH:mm:ss] [TAG] message, oldest first, colored by level (tokens.md section 1.7).
+- Given an order that went from payment to BAKING, then the pane contains at least the T-01, T-02 and T-08 lines of order-lifecycle section 4 (e.g. [OVEN] Entered OVEN_01 at 850°F. Bake timer 01:30., with the oven's target temperature, BR-SIM-16a).
+- When a new line is written, then it appears within 5 seconds and the pane scrolls to it, unless the reader has scrolled up.
+- Given the seed order MX-1025 (cancelled by the store), found on SCR-10, then the guest sees [ROLLBACK] Order cancelled by the store. Refund issued. but no line with isCustomerVisible = false (e.g. the internal [OPS] line of that cancellation) and no DEBUG line. negative case
+
+US-124Automatic refresh3 criteriaMust
+
+As a guest, I want the tracking page to update by itself, so that I never have to reload.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-20
+ProcessesPR-02
+SimulationsSIM-02, SIM-04
+
+#### Acceptance criteria
+
+- Given SCR-09 is open, when the order changes status, then the badge, stepper, ETA, log and map show the change within 5 seconds without a manual reload.
+- Given SCR-09 stays open for a whole order (about 5 minutes at 1×), then every stage is shown in turn without user action.
+- Given refreshing fails, then US-287 applies (connection notice; automatic retry). negative case
+
+US-125ETA countdown4 criteriaMust
+
+As a hungry customer, I want a countdown to delivery or pickup, so that I know when to expect my pizza.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*
+ProcessesPR-02, PR-05
+SimulationsSIM-04, SIM-09
+
+#### Acceptance criteria
+
+- Given an open delivery order, then ESTIMATED_ETA shows a countdown mm:ss and the clock time (TXT-TRK-29, e.g. ESTIMATED_ETA · 04:35 · ~18:49), calculated per order-lifecycle section 7.3; the countdown ticks every second and is recalculated at least every 5 seconds and on each status change.
+- Given a delivery to 94105 in OUT_FOR_DELIVERY at 1× with routeProgressPercent 50, then the countdown shows 01:26 (± 2 s) and DISTANCE_REMAINING 1.4 mi (TXT-TRK-30).
+- Given a pickup order, then the ETA reads READY_AT · ~HH:mm (TXT-TRK-31).
+- Given a final state, then no ETA is shown; DELIVERED shows the banner DEPLOYED // Delivered at {HH:mm}. Enjoy your build! (TXT-TRK-21).
+
+US-126Simulated map with the courier6 criteriaMust
+
+As a guest, I want to see the courier moving towards me on a map, so that delivery feels real and I can judge the remaining time.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-20
+ProcessesPR-05
+SimulationsSIM-04
+
+#### Acceptance criteria
+
+- Given a delivery order, then SCR-09 shows a stylized map (illustrations/map-sf-dark.jpg) with the store marker, the destination marker labelled with the first address line (TXT-TRK-27) and a route line.
+- Given OUT_FOR_DELIVERY, then a courier marker sits on the route at routeProgressPercent and moves smoothly between updates (1000 ms; with reduced motion it jumps); position updates appear within 5 seconds.
+- Given READY_FOR_DISPATCH with the courier TO_STORE, then the map shows the helper "The live map starts when the courier picks up your order." (TXT-TRK-28) and no courier marker (BR-TRK-09); the courier card shows the status On the way to the store (TXT-STAT-27).
+- Given DELIVERED, then the courier marker is at the destination.
+- Given a pickup order, then no route and no courier marker are shown. negative case
+- No external map service is called. negative case
+
+US-127Courier and oven information3 criteriaMust
+
+As a guest, I want to know which oven bakes my pizza and which courier brings it, so that the process feels personal.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*
+ProcessesPR-04, PR-05
+SimulationsSIM-04
+
+#### Acceptance criteria
+
+- Given BAKING, then SCR-09 shows the oven display name (e.g. OVEN_01::CORE).
+- Given a courier is assigned, then SCR-09 shows the courier's node handle and vehicle (e.g. Marek // Moto-v3 · SCOOTER).
+- Given a courier is shown, then no phone number, call, chat or "pull courier" action is offered. (negative: out of scope)
+
+US-128Order summary and receipt link2 criteriaMust
+
+As a guest, I want to see what I ordered and what I paid on the tracking page, so that I can check it at a glance.
+
+RolesG
+ScreensSCR-09, SCR-13
+AreaFD-07
+RulesBR-TRK-*, BR-PRICE-11, BR-DATA-03
+ProcessesPR-02
+
+#### Acceptance criteria
+
+- Given SCR-09, then an order summary shows the lines (name, size, configuration differences, quantity, line total), subtotal, discount with coupon code, delivery fee, tax, tip, total, payment method label and the delivery address (or the store address for pickup) (BR-TRK-12, SCR-09 E-13).
+- When View receipt is clicked, then SCR-13 opens for this order (guests via their tracking link, US-166 AC5).
+
+US-129Roll back (cancel) a queued order5 criteriaMust
+
+As a guest, I want to cancel my order while the kitchen has not started it, so that I can change my mind and get my money back.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-08, BR-ORD-10
+ProcessesPR-07
+SimulationsSIM-01, SIM-07
+
+#### Acceptance criteria
+
+- Given an order in QUEUED, then SCR-09 shows an enabled Rollback order button (accessible name "Cancel order").
+- When it is pressed, then a confirmation states the order number and the refund (e.g. $26.58 will be refunded to Visa •••• 4242 (simulated).).
+- When confirmed, then the order becomes CANCELLED with cancelledBy GUEST and reason Cancelled by customer, the refund is made (US-111), the log shows [ROLLBACK] Order rolled back by customer. Refund issued. and the page shows the rolled-back banner (US-131).
+- Given the simulator started baking while the confirmation was open, when the guest confirms, then the cancellation is rejected with ROLLBACK REJECTED — your order is already in the oven. and the order keeps baking. negative case
+- When the confirmation is dismissed, then nothing changes. negative case
+
+US-130Rollback rejected after baking starts4 criteriaMust
+
+As the store, I want guests not to be able to cancel food that is already being made, so that we do not waste it.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-08
+ProcessesPR-07
+
+#### Acceptance criteria
+
+- Given BAKING or QA_CHECK, then Rollback order is disabled with ROLLBACK REJECTED — your order is already in the oven. negative case
+- Given READY_FOR_DISPATCH or READY_FOR_PICKUP, then the message is ROLLBACK REJECTED — your order is already packed. negative case
+- Given OUT_FOR_DELIVERY, then the message is ROLLBACK REJECTED — your order is already on its way. negative case
+- Given PAYMENT_PENDING or a final state, then no rollback button is shown.
+
+US-131Cancelled order display4 criteriaMust
+
+As a guest, I want to understand why my order was cancelled and whether I was refunded, so that I know what happened to my money.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-10, BR-ORD-17
+ProcessesPR-07
+
+#### Acceptance criteria
+
+- Given a CANCELLED order, then the stepper is frozen at the last stage reached and a ROLLED_BACK banner says This order was rolled back.
+- Given the guest cancelled it, then the banner adds You cancelled it.; given the store cancelled it (seed order MX-1025, found on SCR-10 with [/cdn-cgi/l/email-protection] [email protected]), then it adds The store cancelled it. Reason: Customer called the store: wrong delivery address, will order again; given the system cancelled it (payment), then it adds Payment was not completed.
+- Given the order was paid, then the banner shows the refund line of US-111; given it was not paid, then no refund line is shown. negative case
+- Given a cancelled order, then no action changes its state any more (BR-ORD-17). negative case
+
+US-132Pickup tracking3 criteriaMust
+
+As a guest who chose pickup, I want to know exactly when to come to the store, so that my pizza is hot when I arrive.
+
+RolesG
+ScreensSCR-09
+AreaFD-07
+RulesBR-TRK-*
+ProcessesPR-06
+SimulationsSIM-06
+
+#### Acceptance criteria
+
+- Given a pickup order before READY_FOR_PICKUP, then SCR-09 shows the store name, address and READY_AT · ~HH:mm (TXT-TRK-31).
+- Given READY_FOR_PICKUP, then stage 4 READY_TO_PULL is current and the page shows "Ready at the counter: 2140 Folsom Street" (TXT-TRK-13) and "Show your commit hash #{hash} at the counter." (TXT-TRK-62).
+- Given the simulated customer collects the order (US-272), then within 5 seconds stage 5 PULLED is complete with the banner PULLED // Picked up at {HH:mm}. Enjoy your build! (TXT-TRK-22).
+
+US-133Look up an order by number and email4 criteriaMust
+
+As a guest who lost the tracking link, I want to find my order with its number and my email, so that I can still track it.
+
+RolesG
+ScreensSCR-10, SCR-09
+AreaFD-07
+RulesBR-TRK-*
+ProcessesPR-02
+
+#### Acceptance criteria
+
+- Given SCR-10 git log --grep, then it asks for the order number and the email used at checkout.
+- Given a guest order MX-1061 placed with [/cdn-cgi/l/email-protection] [email protected], when MX-1061, mx-1061 or 1061 is entered with [/cdn-cgi/l/email-protection] [email protected] , then SCR-09 of that order opens (case-insensitive, trimmed).
+- When the number exists but the email does not match, or the number does not exist, then the same message says no order matches this order number and email; it does not reveal which field is wrong. negative case
+- When either field is empty, then a required-field message is shown and no lookup runs. negative case
+
+US-134Invalid tracking link2 criteriaMust
+
+As a guest with a broken or outdated link, I want a clear message and a way forward, so that I am not left on an empty page.
+
+RolesG
+ScreensSCR-09, SCR-10
+AreaFD-07
+RulesBR-TRK-, BR-ERR-
+SimulationsSIM-08
+
+#### Acceptance criteria
+
+- When a tracking link with an unknown or altered token is opened, then SCR-09 shows the invalid-link state: ERROR 404 // DEPLOYMENT_NOT_FOUND (TXT-TRK-44), TXT-TRK-45 and the buttons git log --grep (TXT-TRK-46, → SCR-10) and RETURN_TO_MAIN (→ SCR-01); no order data is shown (BR-TRK-21). negative case
+- Given an order was removed by a demo reset, when its old tracking link is opened, then the same invalid-link state is shown. negative case
+
+US-135./track.log navigation target2 criteriaMust
+
+As a guest, I want the "track" navigation item to take me straight to the most relevant order, so that I need no extra clicks.
+
+RolesG
+ScreensSCR-16, SCR-09, SCR-10
+AreaFD-07
+RulesBR-TRK-, BR-NAV-
+ProcessesPR-02
+
+#### Acceptance criteria
+
+- Given a guest who placed, looked up or opened with its tracking link an order in this browser session, when ./track.log (or phone tab Trace) is clicked, then SCR-09 of the most recent of these orders opens, in any status, even if it is final (BR-NAV-06).
+- Given a guest without an order in this session, then SCR-10 opens.
+
+US-136Lookup abuse protection2 criteriaShould
+
+As the store, I want repeated failed lookups to be slowed down, so that nobody can guess other people's orders.
+
+RolesG
+ScreensSCR-10
+AreaFD-07
+RulesBR-TRK-*
+
+#### Acceptance criteria
+
+- Given 5 unsuccessful lookups within 10 minutes in one browser session, when a sixth is attempted, then it is refused for 10 minutes with "Too many attempts. Try again in 10 minutes." (TXT-TRK-65, BR-TRK-19). negative case
+- Given the 10 minutes have passed, then lookups work again.
+
+US-137Completed order view4 criteriaMust
+
+As a guest whose pizza arrived, I want the tracking page to confirm completion and offer the receipt, so that the journey ends cleanly.
+
+RolesG
+ScreensSCR-09, SCR-13
+AreaFD-07
+RulesBR-TRK-*, BR-ORD-17
+ProcessesPR-05, PR-06
+SimulationsSIM-04, SIM-06
+
+#### Acceptance criteria
+
+- Given DELIVERED, then all five stages are complete, a DEPLOYED banner shows Delivered at HH:mm, the log ends with [DEPLOY] Delivered. Enjoy your build! and the page offers View receipt.
+- Given PICKED_UP, then the banner shows PULLED and Picked up at HH:mm.
+- Given a completed order, then no re-order action is offered. negative case
+- Given a final order, then no rollback, retry or other state-changing action is offered. negative case
+
+## EP-09Order receipt
+
+A guest opens the receipt of an order they hold (placed or found in this browser session, or opened with its tracking link) and can print it. Lite has no accounts, profile, order history or saved addresses: only the receipt stories of this epic are part of Lite.
+
+US-166Order detail and receipt (git show <hash>)5 criteriaMust
+
+As a guest, I want to open the full detail of my order, so that I can see exactly what I ordered and paid.
+
+RolesG
+ScreensSCR-13
+AreaFD-09
+RulesBR-PRF-09, BR-PRF-11, BR-PRICE-11, BR-DATA-03, BR-ORD-10, LITE-SES-03
+ProcessesPR-02, PR-07
+
+#### Acceptance criteria
+
+- Given a completed delivery order (e.g. seed order MX-1014, found on SCR-10 with [/cdn-cgi/l/email-protection] [email protected]), then SCR-13 shows: commit hash, order number, placed date and time, order type, status badge; every line with size, crust, sauce and cheese (default marked), added extras with prices, removed ingredients, quantity, unit price, line total and allergens; subtotal, discount with coupon code, delivery fee or the waiver reason (free from $40.00 or FREE_DISPATCH), SALES_TAX (8.625%), tip with percentage, total; payment method and card label, transaction ID and paid time; the delivery address; and the status history (time and status only).
+- Given a cancelled paid order (e.g. seed order MX-1023), then SCR-13 also shows the cancellation reason in customer wording and the refund (amount, refund ID, time).
+- Given the order snapshot differs from the current menu data (price, name, product status), then SCR-13 shows the values as they were at order time (BR-DATA-03). negative case
+- Given a guest opens SCR-13 of an order that was not placed or found in this session, without its tracking token, then SCR-40 is shown (LITE-SES-03). negative case
+- Given a guest with the tracking link, when View receipt is clicked on SCR-09, then SCR-13 opens read-only, without any re-order action.
+
+US-167Print the receipt2 criteriaShould
+
+As a guest who needs a receipt for expenses, I want to print it, so that I can hand it in.
+
+RolesG
+ScreensSCR-13
+AreaFD-09
+RulesBR-PRF-10
+
+#### Acceptance criteria
+
+- When Print receipt is clicked on SCR-13, then the browser print dialog opens with a receipt layout that hides navigation, banners and buttons and shows the store name, address and phone, order number, commit hash, date, lines, totals and payment.
+- Given the printed receipt, then it states that it is a demo receipt of a simulated payment and not a tax invoice. negative case
+
+## EP-10Kitchen run by the simulator
+
+In Lite nobody operates the kitchen and there is no kitchen screen: the Simulator moves every order through the oven queue, the ovens and the quality check by itself (SIM-02). The guest sees the effect on their own order (queue position, oven, bake progress, ETA) and on the home page (kitchen load).
+
+US-194Automatic kitchen run by the simulator7 criteriaMust
+
+As a guest waiting for my order, I want the kitchen to run by itself and to show me where my order is, so that the demo always moves and I know how long I wait.
+
+RolesSIM, G
+ScreensSCR-09, SCR-08, SCR-01
+AreaSIM-02
+RulesBR-ORD-11, BR-ORD-21, BR-SIM-16a, BR-SIM-16b, BR-SIM-16c, BR-SIM-16d, LITE-CFG-04, LITE-SEC-02
+ProcessesPR-04
+SimulationsSIM-02, SIM-09
+
+#### Acceptance criteria
+
+- Given 1× and free oven slots, then a newly queued order that is first in queue order starts baking 20 seconds after queuedAt, is pulled 90 seconds later, and is sealed 30 seconds after that with all three checks ticked; each transition is recorded with actor SIMULATOR (sim/kitchen-auto) and written to the server log, e.g. ORDER MX-1063 QUEUED -> BAKING by sim/kitchen-auto (LITE-CFG-04).
+- Given qaFailurePercent = 0 (fixed in Lite), then the simulator never fails QA: no order goes back from QA_CHECK to QUEUED (T-13). negative case
+- Given a guest's order is QUEUED behind other orders (guest or simulated), then SCR-08 and SCR-09 show its queue position (TXT-PAY-19, TXT-TRK-08), recalculated at least every 5 seconds and going down as the orders ahead start baking (BR-SIM-16c).
+- Given the order is BAKING at 1×, then SCR-09 shows the oven (e.g. OVEN_01::CORE) and a bake progress that rises from 0 to 100 % over 90 seconds and then reads Coming out of the oven (BR-SIM-16b); the T-08 log line names the oven and its target temperature (850°F for OVEN_01, 780°F for OVEN_02, BR-SIM-16a).
+- Given orders enter and leave the ovens, then the home page KPI KITCHEN_LOAD shows the occupied slots of the ONLINE ovens (e.g. 4/6 · 67%, BR-SIM-16d) at the latest 10 seconds later (US-023).
+- Given speed 10×, then an order goes from QUEUED to READY_FOR_DISPATCH or READY_FOR_PICKUP in 14 – 20 seconds.
+- Given the queue position, the oven and the kitchen load, then the guest sees numbers and the own order only: no other order's number, contents or contact data (LITE-SEC-02). negative case
+
+## EP-13Automatic courier dispatch
+
+In Lite nobody manages the fleet: the Simulator dispatches couriers CU-01 – CU-04, drives them to the store, delivers and brings them back (SIM-04). CU-05 is always OFF_DUTY (BR-DEMO-03a). Guests see the courier of their own delivery order on SCR-09; every courier status change is written to the server log (LITE-CFG-05).
+
+US-247Automatic dispatch and courier trips7 criteriaMust
+
+As a guest waiting for a delivery, I want couriers to be dispatched, drive to the store, deliver and come back on their own, so that delivery can be watched end to end without anyone operating it.
+
+RolesSIM
+ScreensSCR-09
+AreaFD-13
+RulesBR-COUR-10, BR-COUR-11, BR-ORD-15, BR-ORD-16, BR-ORD-21, LITE-CFG-05
+ProcessesPR-05
+SimulationsSIM-04, SIM-09
+
+#### Acceptance criteria
+
+- Given two AVAILABLE couriers, Alex // Node-v2 (CU-02) available since 18:20 and Sofia // eBike-v4 (CU-03) since 18:25, when a delivery order is sealed, then Alex (available longest) is assigned and becomes TO_STORE (EN_ROUTE_TO_STORE); the server log shows COURIER CU-02 AVAILABLE -> TO_STORE order=<orderNumber> (LITE-CFG-05).
+- Given 1×, then the courier reaches the store after 30 seconds (AT_STORE, WAITING_HANDOVER), the simulator hands over after 5 more seconds (order OUT_FOR_DELIVERY, courier DELIVERING, IN_TRANSIT), and a delivery to 94105 (2.8 mi) takes 172 seconds with routeProgressPercent rising from 0 to 100.
+- When route progress reaches 100, then the order is DELIVERED, the courier becomes RETURNING for another 172 seconds and then AVAILABLE (IDLE); each courier change is one COURIER line in the server log.
+- Given two orders wait and one courier becomes available, then the order with the oldest readyAt gets the courier.
+- Given speed 2×, then the 94105 trip takes 86 seconds.
+- Given CU-05, then it stays OFF_DUTY and is never assigned (BR-DEMO-03a); given all four on-duty couriers are busy, then a new delivery order shows "Waiting for courier" on SCR-09 until a courier is available again. negative case
+- Given speed 10×, then the 94105 trip takes 18 seconds.
+
+## EP-14Simulation and demo reset (fixed configuration)
+
+In Lite the simulated world runs by itself with fixed parameters: simulated customers order and collect their pickups, every step is logged, old simulated orders are cleaned up, and the demo data is reset at a start with Simulation.ResetOnStartup = true and every day at 04:00 store time. There is no panel, no pause and no manual reset.
+
+US-265Order traffic generator6 criteriaMust
+
+As a guest watching the demo, I want simulated customers to keep ordering, so that the kitchen, the couriers and the home page KPIs are always busy.
+
+RolesSIM
+AreaFD-14
+RulesBR-SIM-*, BR-ORD-03, LITE-CFG-06, LITE-SEC-05
+ProcessesPR-10
+SimulationsSIM-05, SIM-01
+
+#### Acceptance criteria
+
+- Given the fixed traffic settings (always ON, interval 120 s at 1× with ±20 % jitter, at most 8 open simulated orders; lite-configuration.md section 2), then a new simulated order is created about every 120 seconds while fewer than 8 simulated orders are open, and the server log shows one SPAWN <orderNumber> <DELIVERY|PICKUP> <zip|COUNTER> items=<n> line for it (LITE-CFG-06).
+- Given a simulated order, then it has source SIMULATOR, a fictional customer from 09-demo-data/simulated-customers.csv (name, email, phone and, for delivery, that person's address; SIM-05 4.6), 1–4 lines of orderable products with valid configurations, DELIVERY to a ZIP of an active zone or PICKUP, and the same price rules as real orders; an ORDER_SPAWNED event is logged (e.g. Spawned MX-1063 (DELIVERY, 94107, 2 items)).
+- Given 8 simulated orders are open, then no new one is created until one finishes (no SPAWN line). negative case
+- Given a sold-out product or unavailable option (in Lite: Tiramisu Stack, extra EX-09 and the fresh jalapeños of a recipe), then it is never used in a simulated order. negative case
+- Given speed 10×, then the interval is about 12 seconds.
+- Given a simulated order, then no guest can find or open it (not on SCR-10, not in the home build-status panel); it counts only in the KPIs and in queue positions (LITE-SEC-02, LITE-SEC-05). negative case
+
+Notes. The mix of products, order types, payment methods and test cards is defined in 10-simulations/.
+
+US-270Reset the demo7 criteriaMust
+
+As the owner, I want the demo data to be restored to the initial state automatically, so that every test run and every demo day starts from the same, complete dataset.
+
+RolesSIM
+ScreensSCR-10, SCR-09
+AreaFD-14
+RulesBR-SIM-*, BR-DATA-09, LITE-CFG-07
+ProcessesPR-09
+SimulationsSIM-08
+
+#### Acceptance criteria
+
+- Given the app starts with Simulation.ResetOnStartup = false and a database that already holds data, then no reset runs: orders placed before the restart can still be found on SCR-10. negative case
+- Given the app starts with Simulation.ResetOnStartup = true, then the reset runs before the app accepts requests and all data is restored per BR-DATA-09: seed orders (in every status), 12/5/5/3 products with Tiramisu Stack sold out and jalapeno out of stock (BR-DEMO-03a), coupons as in the catalog, couriers CU-01 – CU-05 (CU-05 OFF_DUTY), ovens ONLINE, all zones active, intake OPEN, the simulation running at the speed of Simulation.SpeedFactor with traffic ON. The same reset runs at the first start with an empty database and every day at 04:00 America/Los_Angeles (A-42).
+- Then the server log shows RESET start by <startup|scheduled|initial-seed> and RESET end orders=<n> duration=<s>s with s ≤ 60 (LITE-CFG-07), and a RESET simulation event is recorded with lastResetAt and lastResetBy.
+- Given a guest had a cart or tracked an order before the reset, then the cart is empty and the old tracking link shows the invalid-link state of SCR-09 (US-134 AC2). negative case
+- Given a guest has a screen open during a scheduled reset, then within 5 seconds a toast says that the demo data was reset by the system and the screen shows the reset data.
+- Given new orders after the reset, then their numbers continue after the highest seed order number.
+- Given any screen, URL or endpoint of the app, then none of them starts a reset (BR-SIM-41). negative case
+
+US-271Live log lines for every step5 criteriaMust
+
+As a guest, I want every step of my order to be written to its log in terminal style, so that the pipeline is transparent.
+
+RolesSIM
+ScreensSCR-09
+AreaFD-14
+RulesBR-SIM-*, BR-ORD-02, LITE-CFG-04, LITE-CFG-05, LITE-CFG-08
+ProcessesPR-02
+SimulationsSIM-07
+
+#### Acceptance criteria
+
+- Given any transition T-01 – T-16, then at least the log lines of order-lifecycle section 4 are written with time, level, tag and message, filled with the real values (order number, commit hash, oven code and target temperature (BR-SIM-16a), timer, courier handle, distance, attempt number, reason).
+- Given an internal (not customer-visible) line of order-lifecycle section 4 or a DEBUG line, then it is stored with isCustomerVisible = false and never shown on SCR-09. negative case
+- Given an order enters OVEN_01 at 1×, then the line reads [OVEN] Entered OVEN_01 at 850°F. Bake timer 01:30. (the oven's target temperature, BR-SIM-16a, and the effective bake time).
+- Given any status change of an order (also of a simulated order) or of a courier, then the server log has exactly one INFO line on the log node Simulation: ORDER <orderNumber> <FROM> -> <TO> by <actorName> or COURIER <code> <FROM> -> <TO> (LITE-CFG-04, LITE-CFG-05).
+- Given these server log lines, then they contain no contact data, address or tracking token (LITE-CFG-08). negative case
+
+US-272Simulated pickup arrival3 criteriaMust
+
+As a guest who ordered pickup, I want a simulated customer arrival to complete pickup orders, so that pickup orders finish without anyone operating the store.
+
+RolesSIM
+ScreensSCR-09
+AreaFD-14
+RulesBR-SIM-*, BR-ORD-21, LITE-CFG-04
+ProcessesPR-06
+SimulationsSIM-06
+
+#### Acceptance criteria
+
+- Given 1× (automatic pickup is always on in Lite), when a pickup order has been READY_FOR_PICKUP for 90 seconds, then it becomes PICKED_UP with actor SIMULATOR (sim/pickup), SCR-09 shows Picked up at HH:mm (US-132), the server log shows ORDER <orderNumber> READY_FOR_PICKUP -> PICKED_UP by sim/pickup (LITE-CFG-04) and a PICKUP_COMPLETED event is recorded.
+- Given speed 10×, then the pickup happens 9 seconds after READY_FOR_PICKUP.
+- Given a pickup order, then the guest cannot mark it picked up; only the simulator does (SIM-06). negative case
+
+US-273Housekeeping of old simulated orders4 criteriaMust
+
+As the owner, I want old simulated orders to be removed automatically, so that a demo instance running for weeks stays fast and readable.
+
+RolesSIM
+AreaFD-14
+RulesBR-SIM-*, BR-ORD-22
+ProcessesPR-09
+SimulationsSIM-08
+
+#### Acceptance criteria
+
+- Given simulated orders that reached a final state more than retentionHours (default 24) hours ago, then within 15 minutes they are deleted together with their lines, modifiers, payment attempts, status history and log, and a HOUSEKEEPING simulation event states how many orders and events were removed (SIM-08 section 7).
+- Given guest orders of any age, then they are never removed by housekeeping (only the demo reset removes them). negative case
+- Given simulated orders that are still open, then they are never removed. negative case
+- Given a housekeeping run that finds nothing to remove, then no HOUSEKEEPING event is written. negative case
+
+## EP-15Errors and system messages
+
+Whatever goes wrong — a wrong link, an unexpected error, a lost connection, an invalid entry or an order that changed just before the user's action — the user gets a themed, friendly, accurate message and a way forward, and never sees technical internals.
+
+US-281Page not found (404)5 criteriaMust
+
+As any visitor, I want a clear, on-brand page when something does not exist, so that I can get back on track.
+
+RolesG
+ScreensSCR-40
+AreaFD-15
+RulesBR-ERR-*
+
+#### Acceptance criteria
+
+- Given an unknown URL inside the app (including addresses of pages the app does not have, such as account or staff pages), a link to an archived or draft product, or an order URL without a tracking token for an unknown order or an order the viewer has no access to, then SCR-40 shows ERROR 404 // CRUST_NOT_FOUND, the official logo, a plain explanation, a decorative stack-trace block (fixed text, see US-289) and RETURN_TO_MAIN.
+- When RETURN_TO_MAIN is clicked, then SCR-01 opens.
+- Given the illustration illustrations/error-crust-not-found.png cannot be loaded, then the page still works with text only; no self-made artwork replaces it. (negative: no self-made artwork)
+- The DEMO MODE banner is shown on SCR-40.
+- Given a tracking link with an invalid or outdated token, then SCR-09 shows its invalid-link state instead of SCR-40 (US-134).
+
+US-282Unexpected error (500)3 criteriaMust
+
+As any user, I want a calm message and a retry when something breaks, so that I am not stuck.
+
+RolesG
+ScreensSCR-41
+AreaFD-15
+RulesBR-ERR-*
+
+#### Acceptance criteria
+
+- Given an unhandled error during a page load or action, then SCR-41 shows ERROR 500 // SEG_FAULT, a plain explanation, the reference code INCIDENT_ID: ERR-… (TXT-ERR-24, BR-ERR-02) that also appears in the server log, RETRY_DEPLOYMENT (repeats the failed page load) and RETURN_TO_MAIN.
+- Given the acceptance test, then the contractor documents in RUN/delivery-notes.md how an unexpected error can be triggered to show SCR-41.
+- Given an error during an order transition, then the order is left in its previous consistent state (no half-done transition). negative case
+
+US-284Field validation messages5 criteriaMust
+
+As any user filling in a form, I want each error next to the field that caused it, so that I can fix it quickly.
+
+RolesG
+ScreensSCR-06
+AreaFD-15
+RulesBR-ERR-*, BR-DATA-07, BR-DATA-08
+
+#### Acceptance criteria
+
+- Given a required field left empty or containing only spaces, then the message names the field (e.g. ADDRESS_LINE_1 is required) and is shown directly under it in color.error.text.
+- Given a form with several errors (e.g. checkout), then a short error summary lists them, each linked to its field, and focus moves to the first error.
+- Given an error message, then it is announced to screen readers and programmatically linked to the field.
+- When the user corrects the field, then its message disappears without submitting again.
+- Given an invalid form, then nothing is saved and no state changes. negative case
+
+US-285Conflicting change by someone else3 criteriaMust
+
+As a guest, I want to be told when my order changed just before my action (by the simulator or in another browser tab), so that nothing is done twice.
+
+RolesG
+ScreensSCR-09, SCR-07
+AreaFD-15
+RulesBR-ERR-*, BR-ORD-01
+ProcessesPR-02
+SimulationsSIM-02, SIM-01
+
+#### Acceptance criteria
+
+- Given an order in PAYMENT_FAILED is open in two browser tabs, when Retry payment is pressed in both, then only one payment attempt is created; the second tab shows a toast that a payment is already being processed (BR-SIM-12) and refreshes. negative case
+- Given the same QUEUED order is open in two browser tabs, when the guest confirms Rollback order in both at the same moment, then it is cancelled and refunded once; the second tab gets a toast that the order is already ROLLED_BACK. negative case
+- Given a guest confirms a rollback just after the simulator started baking, then US-129 AC4 applies.
+
+US-286Session expiry1 criteriaMust
+
+As a guest, I want to be told when my session expired and my cart was lost, so that I know why the cart is empty and how to find my order again.
+
+RolesG
+ScreensSCR-16, SCR-05
+AreaFD-15
+RulesBR-ERR-*, LITE-SES-04, LITE-SES-05
+
+#### Acceptance criteria
+
+- Given a guest's session expired after all tabs of the app were closed, when the guest returns, then they continue in a new guest session with an empty cart; if a non-empty cart was lost, a toast says so; their orders stay reachable with the tracking link or the lookup (LITE-SES-05). negative case
+
+Notes. A session does not expire while a tab of the app is open and online; the inactivity timeout after that (at least 10 minutes) is chosen by the contractor and stated in RUN/delivery-notes.md (LITE-SES-04).
+
+US-287Connection lost or refresh failure3 criteriaMust
+
+As any user of a live screen, I want to know when updates stopped arriving, so that I do not trust stale data.
+
+RolesG
+ScreensSCR-09, SCR-02
+AreaFD-15
+RulesBR-ERR-*, BR-ORD-20
+
+#### Acceptance criteria
+
+- Given a live screen, when automatic refresh fails twice in a row (about 10 seconds), then the banner "CONNECTION_LOST // Live updates paused. Reconnecting…" (TXT-NAV-30) appears above the header (navigation-map 3.6, BR-ERR-12). negative case
+- Given the banner, then the app keeps retrying at least every 5 seconds; when the connection is back, then the banner disappears, the toast "Connection restored. Live updates resumed." (TXT-NAV-31) is shown and the screen shows current data within 5 seconds.
+- Given the user presses an action while offline, then an error toast says the action could not be sent; the action is not silently lost and not executed twice when the connection returns. negative case
+
+US-288Busy states and double-submit protection4 criteriaMust
+
+As any user, I want buttons to show that they are working and to ignore a second click, so that I never create two orders or two refunds.
+
+RolesG
+ScreensSCR-06, SCR-07, SCR-09
+AreaFD-15
+RulesBR-ERR-*
+ProcessesPR-01, PR-07
+
+#### Acceptance criteria
+
+- Given an action that creates or changes data (Execute Order --force, Retry payment, Rollback order confirm, Cancel order confirm), when it is pressed, then the button shows a busy state and is disabled until the result is known.
+- When Execute Order --force is double-clicked, then exactly one order exists afterwards. negative case
+- When the Rollback order confirmation on SCR-09 is double-clicked, then exactly one cancellation and at most one refund exist. negative case
+- Given a wait longer than 1 second for data, then a loading indicator is shown.
+
+US-289No technical details exposed3 criteriaMust
+
+As the owner, I want error texts to stay in the theme and free of internals, so that the app looks professional and does not leak implementation details.
+
+RolesG
+ScreensSCR-40, SCR-41, SCR-16
+AreaFD-15
+RulesBR-ERR-*
+
+#### Acceptance criteria
+
+- Given any error page, toast or message, then it contains no real stack trace, entity, module, microflow or page names, SQL, server paths or framework error text. negative case
+- Given the decorative stack trace on SCR-40 and SCR-41, then it is fixed themed text from 06-ui-specification/ and identical on every occurrence.
+- Given the platform's default error dialogs, then they are replaced by the themed pages and toasts of this epic. negative case
+
+  Git Pizza MxDev Lite benchmark. The stories are part of the handover package, version lite-v1.2. [index.html] Back to the report.
+
+

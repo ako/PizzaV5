@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "overallScore": 93.3,
+  "categories": [
+    {
+      "name": "Security",
+      "score": 96
+    },
+    {
+      "name": "Quality",
+      "score": 88
+    },
+    {
+      "name": "Architecture",
+      "score": 99
+    },
+    {
+      "name": "Performance",
+      "score": 100
+    },
+    {
+      "name": "Naming",
+      "score": 99
+    },
+    {
+      "name": "Design",
+      "score": 70
+    },
+    {
+      "name": "Other",
+      "score": 99
+    }
+  ],
+  "accepted": 0
+}

@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "rules": [
+    "A11Y001",
+    "A11Y002",
+    "A11Y005",
+    "ARCH001",
+    "ARCH002",
+    "ARCH003",
+    "ARCH004",
+    "ARCH005",
+    "CONV001",
+    "CONV002",
+    "CONV003",
+    "CONV004",
+    "CONV005",
+    "CONV006",
+    "CONV007",
+    "CONV008",
+    "CONV009",
+    "CONV010",
+    "CONV011",
+    "CONV012",
+    "CONV013",
+    "CONV014",
+    "CONV015",
+    "CONV016",
+    "CONV017",
+    "CONV018",
+    "CONV019",
+    "CONV020",
+    "CONV021",
+    "CONV022",
+    "CONV023",
+    "CONV024",
+    "CONV026",
+    "CONV027",
+    "CONV028",
+    "CONV029",
+    "CONV030",
+    "CONV031",
+    "CONV032",
+    "CONV033",
+    "CUSTOM001",
+    "CUSTOM002",
+    "DESIGN001",
+    "DESIGN002",
+    "MDL-FLOW01",
+    "MDL-MAP04",
+    "MPR001",
+    "MPR002",
+    "MPR003",
+    "MPR004",
+    "MPR005",
+    "MPR006",
+    "MPR007",
+    "MPR008",
+    "MPR009",
+    "MPR010",
+    "MPR011",
+    "MPR012",
+    "MPR013",
+    "MPR014",
+    "MPR015",
+    "MPR016",
+    "MPR017",
+    "MPR018",
+    "MPR019",
+    "MPR020",
+    "MPR021",
+    "MPR022",
+    "PERF002",
+    "PERF003",
+    "PERF004",
+    "QUAL001",
+    "QUAL002",
+    "QUAL003",
+    "QUAL004",
+    "QUAL006",
+    "SEC001",
+    "SEC002",
+    "SEC003",
+    "SEC004",
+    "SEC005",
+    "SEC006",
+    "SEC007",
+    "SEC008",
+    "SEC009",
+    "SEC010",
+    "SEC011",
+    "SEC012",
+    "SEC013",
+    "SEC014"
+  ],
+  "config": "d1fc3545f4047667",
+  "findings": [
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image11 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image13 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image14 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image15 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image16 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image18 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image20 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image7 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image8 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "A11Y001",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "page",
+      "message": "Image image9 on MyFirstModule.Home_Web has no alternative text (WCAG 1.1.1): it renders as an image with no name"
+    },
+    {
+      "rule": "ARCH004",
+      "document": "",
+      "documentType": "project",
+      "message": "Multi-context module check did not run: the app's documents form 0 cluster(s), all under 3 documents, which is too few to tell contexts apart; split modules by business area while planning instead. This is not a pass."
+    },
+    {
+      "rule": "CONV003",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "Page",
+      "message": "Page 'Home_Web' does not end with a recognized suffix (_NewEdit, _View, _Overview, _Select, _Details, _Dashboard)"
+    },
+    {
+      "rule": "CONV008",
+      "document": "ProjectSecurity",
+      "documentType": "security",
+      "message": "Module role 'MyFirstModule.User' is mapped to 2 user roles: Administrator, User. Each module role should map to exactly one user role."
+    },
+    {
+      "rule": "CONV019",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "Page",
+      "message": "Page 'MyFirstModule.Home_Web' is reachable from navigation (the home page of the 'Responsive' profile, the 'Home' menu item in the 'Responsive' profile) but has no URL, so it cannot be linked to or bookmarked."
+    },
+    {
+      "rule": "CONV029",
+      "document": "Administration",
+      "documentType": "module",
+      "message": "Marketplace module Administration is installed but nothing in the app uses it: none of its 21 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+    },
+    {
+      "rule": "CONV029",
+      "document": "Atlas_Web_Content",
+      "documentType": "module",
+      "message": "Marketplace module Atlas_Web_Content is installed but nothing in the app uses it: none of its 89 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+    },
+    {
+      "rule": "CONV029",
+      "document": "DataWidgets",
+      "documentType": "module",
+      "message": "Marketplace module DataWidgets is installed but nothing in the app uses it: none of its 5 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+    },
+    {
+      "rule": "CONV029",
+      "document": "FeedbackModule",
+      "documentType": "module",
+      "message": "Marketplace module FeedbackModule is installed but nothing in the app uses it: none of its 51 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+    },
+    {
+      "rule": "CONV029",
+      "document": "NanoflowCommons",
+      "documentType": "module",
+      "message": "Marketplace module NanoflowCommons is installed but nothing in the app uses it: none of its 50 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+    },
+    {
+      "rule": "CONV029",
+      "document": "WebActions",
+      "documentType": "module",
+      "message": "Marketplace module WebActions is installed but nothing in the app uses it: none of its 9 documents is referenced from the app's modules, navigation, settings or a Marketplace module the app uses, and the app's pages carry none of its CSS classes and none of the pluggable widgets it styles."
+    },
+    {
+      "rule": "CUSTOM002",
+      "document": "MyFirstModule.MyFirstLogic",
+      "documentType": "Microflow",
+      "message": "Microflow 'MyFirstLogic' should start with a standard prefix (ACT_, SUB_, DS_, VAL_, SCH_, IVK_, OCH_)"
+    },
+    {
+      "rule": "QUAL002",
+      "document": "MyFirstModule",
+      "documentType": "Module",
+      "message": "Module 'MyFirstModule' has no documentation."
+    },
+    {
+      "rule": "QUAL002",
+      "document": "MyFirstModule.App_Default",
+      "documentType": "Layout",
+      "message": "Layout 'App_Default' has no documentation."
+    },
+    {
+      "rule": "QUAL002",
+      "document": "MyFirstModule.Home_Web",
+      "documentType": "Page",
+      "message": "Page 'Home_Web' has no documentation."
+    },
+    {
+      "rule": "QUAL002",
+      "document": "MyFirstModule.Images",
+      "documentType": "ImageCollection",
+      "message": "Image collection 'Images' has no documentation."
+    },
+    {
+      "rule": "QUAL004",
+      "document": "MyFirstModule.MyFirstLogic",
+      "documentType": "Microflow",
+      "message": "Microflow 'MyFirstLogic' is not called from anywhere."
+    },
+    {
+      "rule": "SEC013",
+      "document": "ProjectSecurity",
+      "documentType": "security",
+      "message": "Security level is Off, so the runtime ignores the project's 1 page granted to roles, 2 demo users: every user can open every page and read every row, and no demo user is created"
+    }
+  ]
+}
