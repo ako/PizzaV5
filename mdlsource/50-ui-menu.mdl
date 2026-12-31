@@ -392,64 +392,67 @@ create or modify snippet Storefront.MenuContent (Params: ($Ui: Storefront.Ui)) {
             }
           }
         }
+        htmlelement html93 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<div class="cards"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div><span class="sr-only">Loading menu…</span>', Class: 'menu-skeleton') {
+          attribute at94 (attributeName: 'role', attributeValueType: 'template', attributeValueTemplate: 'status')
+        }
       }
-      htmlelement html93 (tagName: '__customTag__', tagNameCustom: 'aside', Class: 'debugger') {
-        attribute at94 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Terminal Debugger — live cart summary')
-        tagcontentcontainer slot95 {
-          htmlelement html96 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span><strong>Terminal Debugger</strong> · session: <span class="c-green">active_order</span></span><span class="ms md c-green" aria-hidden="true">sensors</span>', Class: 'dbg-head') {
+      htmlelement html95 (tagName: '__customTag__', tagNameCustom: 'aside', Class: 'debugger') {
+        attribute at96 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Terminal Debugger — live cart summary')
+        tagcontentcontainer slot97 {
+          htmlelement html98 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<span><strong>Terminal Debugger</strong> · session: <span class="c-green">active_order</span></span><span class="ms md c-green" aria-hidden="true">sensors</span>', Class: 'dbg-head') {
           }
-          dataview dv97 (DataSource: microflow Storefront.DS_Cart(Ui = $Ui)) {
-            container ctn98 (Class: 'dbg-body') {
-              htmlelement html99 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<div class="tag-success">[INFO] Initializing cart module...</div><div class="tag-success">[INFO] Waiting for input...<span class="cursor"></span></div><div class="cm mt-16">// Memory address empty</div>', Visible: $currentObject/ItemCount = 0) {
+          dataview dv99 (DataSource: microflow Storefront.DS_Cart(Ui = $Ui)) {
+            container ctn100 (Class: 'dbg-body') {
+              htmlelement html101 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '<div class="tag-success">[INFO] Initializing cart module...</div><div class="tag-success">[INFO] Waiting for input...<span class="cursor"></span></div><div class="cm mt-16">// Memory address empty</div>', Visible: $currentObject/ItemCount = 0) {
               }
-              container ctn100 (Visible: $currentObject/ItemCount > 0) {
-                htmlelement html101 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '[INFO] 1 dependency installed.', Class: 'tag-success', Visible: $currentObject/ItemCount = 1) {
+              container ctn102 (Visible: $currentObject/ItemCount > 0) {
+                htmlelement html103 (tagName: 'div', tagContentMode: 'innerHTML', tagContentHTML: '[INFO] 1 dependency installed.', Class: 'tag-success', Visible: $currentObject/ItemCount = 1) {
                 }
-                container ctn102 (Class: 'tag-success', Visible: $currentObject/ItemCount > 1) {
-                  dynamictext txt103 (Content: '[INFO] {1} dependencies installed.', ContentParams: ({1} = ItemCount))
+                container ctn104 (Class: 'tag-success', Visible: $currentObject/ItemCount > 1) {
+                  dynamictext txt105 (Content: '[INFO] {1} dependencies installed.', ContentParams: ({1} = ItemCount))
                 }
-                htmlelement html104 (tagName: 'div', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_CartLines(Ui = $Ui), Class: 'mt-8') {
-                  tagcontentrepeatcontainer slot105 {
-                    dynamictext txt106 (Content: '[OK]', Class: 'c-green')
-                    dynamictext txt107 (Content: ' ')
-                    dynamictext txt108 (Content: '{1}× {2}', ContentParams: ({1} = Quantity, {2} = Name))
-                    dynamictext txt109 (Content: ' ({1})', ContentParams: ({1} = SizeLabel), Visible: $currentObject/IsPizza)
-                    dynamictext txt110 (Content: ' ')
-                    dynamictext txt111 (Content: '{1}', ContentParams: ({1} = AmountText), Class: 'c-green')
+                htmlelement html106 (tagName: 'div', tagUseRepeat: true, tagContentRepeatDataSource: microflow Storefront.DS_CartLines(Ui = $Ui), Class: 'mt-8') {
+                  tagcontentrepeatcontainer slot107 {
+                    dynamictext txt108 (Content: '[OK]', Class: 'c-green')
+                    dynamictext txt109 (Content: ' ')
+                    dynamictext txt110 (Content: '{1}× {2}', ContentParams: ({1} = Quantity, {2} = Name))
+                    dynamictext txt111 (Content: ' ({1})', ContentParams: ({1} = SizeLabel), Visible: $currentObject/IsPizza)
+                    dynamictext txt112 (Content: ' ')
+                    dynamictext txt113 (Content: '{1}', ContentParams: ({1} = AmountText), Class: 'c-green')
                   }
                 }
               }
             }
-            container ctn112 (Class: 'dbg-foot') {
-              container ctn113 (Class: 'between') {
-                dynamictext txt114 (Content: 'Total Output:', Class: 'c-secondary')
-                dynamictext txt115 (Content: '{1}', ContentParams: ({1} = TotalText), Class: 'price')
+            container ctn114 (Class: 'dbg-foot') {
+              container ctn115 (Class: 'between') {
+                dynamictext txt116 (Content: 'Total Output:', Class: 'c-secondary')
+                dynamictext txt117 (Content: '{1}', ContentParams: ({1} = TotalText), Class: 'price')
               }
-              htmlelement html116 (tagName: 'a', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block', Visible: $currentObject/ItemCount > 0 and not($currentObject/IsBlocked)) {
-                attribute at117 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/checkout')
-                attribute at118 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout')
-                event ev119 (eventName: 'onClick', eventAction: show page Storefront.Checkout)
+              htmlelement html118 (tagName: 'a', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block', Visible: $currentObject/ItemCount > 0 and not($currentObject/IsBlocked)) {
+                attribute at119 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/checkout')
+                attribute at120 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout')
+                event ev121 (eventName: 'onClick', eventAction: show page Storefront.Checkout)
               }
-              htmlelement html120 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block', Visible: $currentObject/ItemCount = 0) {
-                attribute at121 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                attribute at122 (attributeName: 'disabled', attributeValueType: 'template', attributeValueTemplate: 'disabled')
-                attribute at123 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Your manifest is empty. Import a module first.')
-                attribute at124 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout. Your manifest is empty. Import a module first.')
+              htmlelement html122 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block', Visible: $currentObject/ItemCount = 0) {
+                attribute at123 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                attribute at124 (attributeName: 'disabled', attributeValueType: 'template', attributeValueTemplate: 'disabled')
+                attribute at125 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'Your manifest is empty. Import a module first.')
+                attribute at126 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout. Your manifest is empty. Import a module first.')
               }
-              htmlelement html125 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block', Visible: $currentObject/ItemCount > 0 and $currentObject/IsBlocked) {
-                attribute at126 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                attribute at127 (attributeName: 'disabled', attributeValueType: 'template', attributeValueTemplate: 'disabled')
-                attribute at128 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = BlockReason))
-                attribute at129 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout. {1}', attributeValueTemplateParams: ({1} = BlockReason))
+              htmlelement html127 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms md" aria-hidden="true">terminal</span>EXECUTE ORDER', Class: 'btn btn-success btn-block', Visible: $currentObject/ItemCount > 0 and $currentObject/IsBlocked) {
+                attribute at128 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                attribute at129 (attributeName: 'disabled', attributeValueType: 'template', attributeValueTemplate: 'disabled')
+                attribute at130 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = BlockReason))
+                attribute at131 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Go to checkout. {1}', attributeValueTemplateParams: ({1} = BlockReason))
               }
-              htmlelement html130 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: 'cat MANIFEST.LOCK', Class: 'btn btn-ghost btn-block mt-8') {
-                attribute at131 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                attribute at132 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Open cart')
-                event ev133 (eventName: 'onClick', eventAction: call nanoflow Storefront.NF_Overlay(Ui = $Ui, Overlay = 'cart'))
+              htmlelement html132 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: 'cat MANIFEST.LOCK', Class: 'btn btn-ghost btn-block mt-8') {
+                attribute at133 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
+                attribute at134 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Open cart')
+                event ev135 (eventName: 'onClick', eventAction: call nanoflow Storefront.NF_Overlay(Ui = $Ui, Overlay = 'cart'))
               }
-              container ctn134 (Class: 't-micro c-muted center') {
-                dataview dv135 (DataSource: microflow Storefront.DS_Menu(Ui = $Ui)) {
-                  dynamictext txt136 (Content: 'build: mission-kitchen · {1} modules in production', ContentParams: ({1} = ProductCount))
+              container ctn136 (Class: 't-micro c-muted center') {
+                dataview dv137 (DataSource: microflow Storefront.DS_Menu(Ui = $Ui)) {
+                  dynamictext txt138 (Content: 'build: mission-kitchen · {1} modules in production', ContentParams: ({1} = ProductCount))
                 }
               }
             }
@@ -457,23 +460,23 @@ create or modify snippet Storefront.MenuContent (Params: ($Ui: Storefront.Ui)) {
         }
       }
     }
-    dataview dv137 (DataSource: microflow Storefront.DS_Cart(Ui = $Ui)) {
-      container ctn138 (Class: 'phone-cartbar') {
-        htmlelement html139 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'inventory_2', Class: 'ms c-primary') {
-          attribute at140 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+    dataview dv139 (DataSource: microflow Storefront.DS_Cart(Ui = $Ui)) {
+      container ctn140 (Class: 'phone-cartbar') {
+        htmlelement html141 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'inventory_2', Class: 'ms c-primary') {
+          attribute at142 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
         }
-        container ctn141 (Class: 'grow') {
-          container ctn142 (Class: 't-micro c-secondary') {
-            dynamictext txt143 (Content: 'PACKAGE_RESOLVED ({1})', ContentParams: ({1} = ItemCount))
+        container ctn143 (Class: 'grow') {
+          container ctn144 (Class: 't-micro c-secondary') {
+            dynamictext txt145 (Content: 'PACKAGE_RESOLVED ({1})', ContentParams: ({1} = ItemCount))
           }
-          container ctn144 (Class: 'price') {
-            dynamictext txt145 (Content: '{1}', ContentParams: ({1} = SubtotalText))
+          container ctn146 (Class: 'price') {
+            dynamictext txt147 (Content: '{1}', ContentParams: ({1} = SubtotalText))
           }
         }
-        htmlelement html146 (tagName: 'a', tagContentMode: 'innerHTML', tagContentHTML: 'deploy &gt;', Class: 'btn btn-primary') {
-          attribute at147 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/cart')
-          attribute at148 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Open cart')
-          event ev149 (eventName: 'onClick', eventAction: show page Storefront.Cart)
+        htmlelement html148 (tagName: 'a', tagContentMode: 'innerHTML', tagContentHTML: 'deploy &gt;', Class: 'btn btn-primary') {
+          attribute at149 (attributeName: 'href', attributeValueType: 'template', attributeValueTemplate: '/p/cart')
+          attribute at150 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Open cart')
+          event ev151 (eventName: 'onClick', eventAction: show page Storefront.Cart)
         }
       }
     }
