@@ -74,14 +74,16 @@ create or modify snippet Storefront.ShellTop (Params: ($Ui: Storefront.Ui)) {
           }
           htmlelement html54 (tagName: '__customTag__', tagNameCustom: 'button', Class: 'icon-btn') {
             attribute at55 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-            attribute at56 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Cart (manifest), {1}', attributeValueTemplateParams: ({1} = CartLabel))
-            attribute at57 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'MANIFEST.LOCK — cart')
-            event ev58 (eventName: 'onClick', eventAction: call nanoflow Storefront.NF_Overlay(Ui = $currentObject, Overlay = 'cart'))
-            tagcontentcontainer slot59 {
-              htmlelement html60 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'shopping_cart', Class: 'ms') {
-                attribute at61 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
+            attribute at56 (attributeName: 'data-session', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = SessionKey))
+            attribute at57 (attributeName: 'data-cart', attributeValueType: 'template', attributeValueTemplate: '{1}', attributeValueTemplateParams: ({1} = CartCount))
+            attribute at58 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Cart (manifest), {1}', attributeValueTemplateParams: ({1} = CartLabel))
+            attribute at59 (attributeName: 'title', attributeValueType: 'template', attributeValueTemplate: 'MANIFEST.LOCK — cart')
+            event ev60 (eventName: 'onClick', eventAction: call nanoflow Storefront.NF_Overlay(Ui = $currentObject, Overlay = 'cart'))
+            tagcontentcontainer slot61 {
+              htmlelement html62 (tagName: 'span', tagContentMode: 'innerHTML', tagContentHTML: 'shopping_cart', Class: 'ms') {
+                attribute at63 (attributeName: 'aria-hidden', attributeValueType: 'template', attributeValueTemplate: 'true')
               }
-              dynamictext txt62 (Content: '{1}', ContentParams: ({1} = CartCount), Class: 'count-bubble', Visible: $currentObject/CartCount > 0)
+              dynamictext txt64 (Content: '{1}', ContentParams: ({1} = CartCount), Class: 'count-bubble', Visible: $currentObject/CartCount > 0)
             }
           }
         }

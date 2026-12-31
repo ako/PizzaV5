@@ -45,7 +45,8 @@ folder 'Shell'
 begin
   $ItemCount = call microflow Ordering.Cart_ItemCount (GuestSession = $GuestSession);
   $PizzaOrder = call microflow Ordering.Session_LatestOrder (GuestSession = $GuestSession);
-  change $Ui ("CartCount" = $ItemCount, "CartLabel" = toString($ItemCount) + ' items', "HasOrder" = $PizzaOrder != empty,
+  $SessionKey = call java action Ordering.StoreTime (Moment = $GuestSession/"StartedAt", Pattern = 'yyMMddHHmmssSSS');
+  change $Ui ("SessionKey" = $SessionKey, "CartCount" = $ItemCount, "CartLabel" = toString($ItemCount) + ' items', "HasOrder" = $PizzaOrder != empty,
     "OrderCode" = if $PizzaOrder = empty then '' else 'MX-' + toString($PizzaOrder/"OrderNumber"), "OrderStatus" = if $PizzaOrder = empty then empty else $PizzaOrder/"Status");
 end;
 
@@ -55,7 +56,7 @@ folder 'Shell'
 begin
   $GuestSession = call microflow Ordering.Session_Get ();
   $Store = call microflow Ordering.Store_Get ();
-  $Ui = create Storefront.Ui ("Screen" = $Screen, "OpenedAt" = [%CurrentDateTime%], "SessionKey" = toString(dateTimeToEpoch($GuestSession/"StartedAt")),
+  $Ui = create Storefront.Ui ("Screen" = $Screen, "OpenedAt" = [%CurrentDateTime%],
     "StoreLine" = '© ' + formatDateTime([%CurrentDateTime%], 'yyyy') + ' ' + $Store/"Name" + ' · ' + $Store/"Address" + ' · ' + $Store/"Phone");
   call microflow Storefront.SUB_Ui_Fill (Ui = $Ui, GuestSession = $GuestSession);
   @caption 'Message from the previous screen?'

@@ -14,7 +14,7 @@
   </nav>
   <div class="header-tools">
     <div class="grep" role="search"><span class="ms md c-muted" aria-hidden="true">search</span><mx-raw>textbox headerSearch (Attribute: "SearchText", Placeholder: 'grep --pizza ''...''', Class: 'header-search', OnEnterKeyPress: call microflow Storefront.ACT_Search(Ui = $currentObject))</mx-raw></div>
-    <button class="icon-btn" type="button" aria-label="Cart (manifest), {{CartLabel}}" title="MANIFEST.LOCK — cart" on:click="call nanoflow Storefront.NF_Overlay(Ui = $currentObject, Overlay = 'cart')"><span class="ms" aria-hidden="true">shopping_cart</span><span class="count-bubble" if="@CartCount > 0">{{CartCount}}</span></button>
+    <button class="icon-btn" type="button" data-session="{{SessionKey}}" data-cart="{{CartCount}}" aria-label="Cart (manifest), {{CartLabel}}" title="MANIFEST.LOCK — cart" on:click="call nanoflow Storefront.NF_Overlay(Ui = $currentObject, Overlay = 'cart')"><span class="ms" aria-hidden="true">shopping_cart</span><span class="count-bubble" if="@CartCount > 0">{{CartCount}}</span></button>
   </div>
 </header>
 </mx-view></mx-snippet>
