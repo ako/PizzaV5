@@ -216,7 +216,7 @@ create or modify snippet Storefront.CartPanel (Params: ($Ui: Storefront.Ui)) {
               }
               htmlelement html146 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: '<span class="ms sm" aria-hidden="true">delete_sweep</span>CLEAR (rm -rf)', Class: 'btn btn-danger btn-sm self-start') {
                 attribute at147 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
-                attribute at148 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Empty the cart')
+                attribute at148 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Empty cart')
                 event ev149 (eventName: 'onClick', eventAction: call nanoflow Storefront.NF_Dialog(Ui = $Ui, Dialog = 'clear'))
               }
             }
@@ -278,7 +278,7 @@ create or modify snippet Storefront.CartPanel (Params: ($Ui: Storefront.Ui)) {
               htmlelement html188 (tagName: '__customTag__', tagNameCustom: 'button', tagContentMode: 'innerHTML', tagContentHTML: 'rm -rf', Class: 'btn btn-danger-strong') {
                 attribute at189 (attributeName: 'type', attributeValueType: 'template', attributeValueTemplate: 'button')
                 attribute at190 (attributeName: 'data-autofocus', attributeValueType: 'template', attributeValueTemplate: 'true')
-                attribute at191 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Empty the cart')
+                attribute at191 (attributeName: 'aria-label', attributeValueType: 'template', attributeValueTemplate: 'Empty cart')
                 event ev192 (eventName: 'onClick', eventAction: call microflow Storefront.ACT_Cart_Clear(Ui = $currentObject))
               }
             }

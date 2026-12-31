@@ -28,7 +28,7 @@
   <div class="notice warn" if="@HintKind = 'warn'"><span class="ms" aria-hidden="true">warning</span><div>Delivery minimum is $15.00. Add {{Hint}} more, or choose pickup at checkout.</div></div>
   <div class="notice info" if="@HintKind = 'info'"><span class="ms" aria-hidden="true">local_shipping</span><div>Add {{Hint}} more for <code>FREE_DISPATCH</code> (free delivery from $40.00).</div></div>
   <div class="notice success" if="@HintKind = 'success'"><span class="ms" aria-hidden="true">local_shipping</span><div><code>FREE_DISPATCH</code> unlocked: delivery is free for this order.</div></div>
-  <button type="button" class="btn btn-danger btn-sm self-start" aria-label="Empty the cart" on:click="call nanoflow Storefront.NF_Dialog(Ui = $Ui, Dialog = 'clear')"><span class="ms sm" aria-hidden="true">delete_sweep</span>CLEAR (rm -rf)</button>
+  <button type="button" class="btn btn-danger btn-sm self-start" aria-label="Empty cart" on:click="call nanoflow Storefront.NF_Dialog(Ui = $Ui, Dialog = 'clear')"><span class="ms sm" aria-hidden="true">delete_sweep</span>CLEAR (rm -rf)</button>
 </div>
 <div class="drawer-foot">
   <div class="sum-row"><span class="lbl">Dependencies Subtotal</span><span>{{SubtotalText}}</span></div>
@@ -41,7 +41,7 @@
 </div>
 </mx-view>
 </aside>
-<div if="@Dialog = 'clear'" class="over-drawer"><div class="scrim" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')"></div><div class="modal dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-clear"><div class="modal-head"><span class="ms c-error" aria-hidden="true">delete_sweep</span><h2 class="t-h3" id="dlg-clear">rm -rf MANIFEST.LOCK?</h2></div><div class="modal-body t-small c-secondary">This removes all {{CartCount}} items and the coupon from your cart.</div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="true" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')">Cancel</button><button type="button" class="btn btn-danger-strong" data-autofocus="true" aria-label="Empty the cart" on:click="call microflow Storefront.ACT_Cart_Clear(Ui = $currentObject)">rm -rf</button></div></div></div>
+<div if="@Dialog = 'clear'" class="over-drawer"><div class="scrim" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')"></div><div class="modal dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-clear"><div class="modal-head"><span class="ms c-error" aria-hidden="true">delete_sweep</span><h2 class="t-h3" id="dlg-clear">rm -rf MANIFEST.LOCK?</h2></div><div class="modal-body t-small c-secondary">This removes all {{CartCount}} items and the coupon from your cart.</div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close="true" on:click="call nanoflow Storefront.NF_Dialog(Ui = $currentObject, Dialog = '')">Cancel</button><button type="button" class="btn btn-danger-strong" data-autofocus="true" aria-label="Empty cart" on:click="call microflow Storefront.ACT_Cart_Clear(Ui = $currentObject)">rm -rf</button></div></div></div>
 </div></mx-view></mx-snippet>
 
 <mx-page name="Storefront.Cart" title="Cart — Git Pizza MxDev" url="cart"><mx-view data="microflow Storefront.DS_Ui_Cart()"><div class="screen has-bottom-nav scr-05">
